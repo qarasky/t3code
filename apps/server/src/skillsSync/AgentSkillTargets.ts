@@ -61,11 +61,14 @@ const make = Effect.gen(function* () {
     agent: SkillAgentKind,
   ) => {
     const found = Object.entries(providerInstances)
-      .filter(([, instance]) => instance.driver === agent && resolveProviderInstanceEnabled(instance))
+      .filter(
+        ([, instance]) => instance.driver === agent && resolveProviderInstanceEnabled(instance),
+      )
       .map(([id, config]) => ({ id: ProviderInstanceId.make(id), config }));
     if (!Object.hasOwn(providerInstances, agent)) {
       const config: ProviderInstanceConfig = { driver: ProviderDriverKind.make(agent) };
-      if (resolveProviderInstanceEnabled(config)) found.push({ id: ProviderInstanceId.make(agent), config });
+      if (resolveProviderInstanceEnabled(config))
+        found.push({ id: ProviderInstanceId.make(agent), config });
     }
     return found;
   };
@@ -77,7 +80,10 @@ const make = Effect.gen(function* () {
     const home = yield* HostProcess.HomeDirectory;
     const platform = yield* HostProcess.Platform;
     const hostEnvironment = yield* HostProcess.Environment;
-    const environment = yield* mergeProviderInstanceEnvironment(instance.environment, hostEnvironment);
+    const environment = yield* mergeProviderInstanceEnvironment(
+      instance.environment,
+      hostEnvironment,
+    );
     switch (agent) {
       case "claudeAgent": {
         const config = decodeClaudeSettings(instance.config ?? {});
@@ -101,12 +107,16 @@ const make = Effect.gen(function* () {
           codexHome
             ? { ...decoded.value, homePath: codexHome }
             : decoded.value;
-        const layout = yield* resolveCodexHomeLayout(settings).pipe(Effect.provideService(Path.Path, path));
+        const layout = yield* resolveCodexHomeLayout(settings).pipe(
+          Effect.provideService(Path.Path, path),
+        );
         return path.join(layout.sharedHomePath, "skills");
       }
       case "opencode": {
         const xdg = environment.XDG_CONFIG_HOME?.trim();
-        const configHome = xdg ? path.resolve(expandHomePath(xdg, home)) : path.join(home, ".config");
+        const configHome = xdg
+          ? path.resolve(expandHomePath(xdg, home))
+          : path.join(home, ".config");
         return path.join(configHome, "opencode", "skills");
       }
       case "antigravity": {

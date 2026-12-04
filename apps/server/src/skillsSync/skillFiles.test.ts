@@ -56,10 +56,7 @@ it("rewrites only the name line", () => {
   );
 });
 
-const writeTree = Effect.fn("writeTree")(function* (
-  root: string,
-  files: Record<string, string>,
-) {
+const writeTree = Effect.fn("writeTree")(function* (root: string, files: Record<string, string>) {
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   for (const [relative, contents] of Object.entries(files)) {

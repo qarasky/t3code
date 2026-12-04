@@ -214,7 +214,10 @@ const make = Effect.gen(function* () {
   const requireMeta = Effect.fn("SkillStore.requireMeta")(function* (name: SkillName) {
     if (!(yield* folderExists(name))) return yield* new SkillNotFoundError({ skillName: name });
     const document = yield* state.read;
-    return { document, meta: document.skills[name] ?? defaultMeta({ kind: "editor" }, yield* nowIso) };
+    return {
+      document,
+      meta: document.skills[name] ?? defaultMeta({ kind: "editor" }, yield* nowIso),
+    };
   });
 
   const updateMeta = Effect.fn("SkillStore.updateMeta")(function* (
@@ -228,19 +231,18 @@ const make = Effect.gen(function* () {
   });
 
   /** Moves a folder; rename, or copy and remove across devices. */
-  const moveDirectory = Effect.fn("SkillStore.moveDirectory")(
-    function* (from: string, to: string) {
-      yield* fileSystem.makeDirectory(path.dirname(to), { recursive: true });
-      yield* fileSystem
-        .rename(from, to)
-        .pipe(
-          Effect.catch(() =>
-            fileSystem.copy(from, to).pipe(Effect.andThen(fileSystem.remove(from, { recursive: true }))),
-          ),
-        );
-    },
-    io("move"),
-  );
+  const moveDirectory = Effect.fn("SkillStore.moveDirectory")(function* (from: string, to: string) {
+    yield* fileSystem.makeDirectory(path.dirname(to), { recursive: true });
+    yield* fileSystem
+      .rename(from, to)
+      .pipe(
+        Effect.catch(() =>
+          fileSystem
+            .copy(from, to)
+            .pipe(Effect.andThen(fileSystem.remove(from, { recursive: true }))),
+        ),
+      );
+  }, io("move"));
 
   const get = Effect.fn("SkillStore.get")(function* (name: SkillName) {
     const { meta } = yield* requireMeta(name);
@@ -305,7 +307,11 @@ const make = Effect.gen(function* () {
         yield* fileSystem.remove(staging, { recursive: true, force: true }).pipe(io("remove"));
         const document = yield* state.read;
         const at = yield* nowIso;
-        const meta = { ...(document.skills[name] ?? defaultMeta({ kind: "editor" }, at)), ...change, updatedAt: at };
+        const meta = {
+          ...(document.skills[name] ?? defaultMeta({ kind: "editor" }, at)),
+          ...change,
+          updatedAt: at,
+        };
         yield* state.write({ ...document, skills: { ...document.skills, [name]: meta } });
         return yield* describe(name, meta);
       }),
@@ -321,7 +327,9 @@ const make = Effect.gen(function* () {
         yield* moveDirectory(skillDir(from), skillDir(to));
         const skillMdPath = path.join(skillDir(to), "SKILL.md");
         const contents = yield* fileSystem.readFileString(skillMdPath).pipe(io("read"));
-        yield* fileSystem.writeFileString(skillMdPath, setFrontmatterName(contents, to)).pipe(io("write"));
+        yield* fileSystem
+          .writeFileString(skillMdPath, setFrontmatterName(contents, to))
+          .pipe(io("write"));
         const document = yield* state.read;
         const { [from]: _removed, ...rest } = document.skills;
         const next = { ...meta, updatedAt: yield* nowIso };

@@ -14,7 +14,9 @@ const name = (value: string) => SkillName.make(value);
 const skillMd = (value: string) => `---\nname: ${value}\ndescription: does ${value}\n---\nbody\n`;
 
 const withStore = <A, E>(
-  body: (input: { stateDir: string }) => Effect.Effect<A, E, SkillStore.SkillStore | FileSystem.FileSystem | Path.Path>,
+  body: (input: {
+    stateDir: string;
+  }) => Effect.Effect<A, E, SkillStore.SkillStore | FileSystem.FileSystem | Path.Path>,
 ) =>
   Effect.gen(function* () {
     const fileSystem = yield* FileSystem.FileSystem;

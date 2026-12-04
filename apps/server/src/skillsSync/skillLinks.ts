@@ -89,8 +89,11 @@ export const classifyAgentEntry = Effect.fn("skillLinks.classify")(function* (in
     // Windows junctions read back with a \\?\ prefix.
     const target = path.resolve(path.dirname(input.entryPath), raw.value.replace(/^\\\\\?\\/, ""));
     const resolved = yield* fileSystem.realPath(input.entryPath).pipe(Effect.option);
-    if (resolved._tag === "None") return insideStore(target) ? { kind: "broken" } : { kind: "occupied" };
-    const wanted = path.join(storeReal, input.name);
+    if (resolved._tag === "None")
+      return insideStore(target) ? { kind: "broken" } : { kind: "occupied" };
+    const wanted = yield* fileSystem
+      .realPath(path.join(input.storeDir, input.name))
+      .pipe(Effect.orElseSucceed(() => path.join(storeReal, input.name)));
     if (samePath(path, resolved.value, wanted)) return { kind: "linked" };
     return insideStore(target) || insideStore(resolved.value)
       ? { kind: "broken" }
@@ -139,7 +142,9 @@ export const writeManagedCopy = Effect.fn("skillLinks.copy")(function* (input: {
     Effect.flatMap((json) =>
       fileSystem.writeFileString(path.join(input.entryPath, MANAGED_MARKER_FILE), `${json}\n`),
     ),
-    Effect.mapError((cause) => new SkillLinkError({ path: input.entryPath, operation: "copy", cause })),
+    Effect.mapError(
+      (cause) => new SkillLinkError({ path: input.entryPath, operation: "copy", cause }),
+    ),
   );
 });
 
@@ -190,13 +195,15 @@ export const moveToTrash = Effect.fn("skillLinks.moveToTrash")(function* (
   const path = yield* Path.Path;
   const destination = path.join(trashDir, NodeCrypto.randomUUID(), path.basename(source));
   yield* fileSystem.makeDirectory(path.dirname(destination), { recursive: true });
-  yield* fileSystem.rename(source, destination).pipe(
-    Effect.catch(() =>
-      fileSystem
-        .copy(source, destination)
-        .pipe(Effect.andThen(fileSystem.remove(source, { recursive: true }))),
-    ),
-  );
+  yield* fileSystem
+    .rename(source, destination)
+    .pipe(
+      Effect.catch(() =>
+        fileSystem
+          .copy(source, destination)
+          .pipe(Effect.andThen(fileSystem.remove(source, { recursive: true }))),
+      ),
+    );
   return destination;
 });
 
@@ -212,11 +219,13 @@ export const removeManagedEntry = Effect.fn("skillLinks.remove")(function* (inpu
     case "linked":
     case "broken":
       // rm on a link removes the link itself, never the folder it points to.
-      yield* fileSystem.remove(input.entryPath).pipe(
-        Effect.catch(() =>
-          Effect.tryPromise({ try: () => NodeFSP.rmdir(input.entryPath), catch: fail }),
-        ),
-      );
+      yield* fileSystem
+        .remove(input.entryPath)
+        .pipe(
+          Effect.catch(() =>
+            Effect.tryPromise({ try: () => NodeFSP.rmdir(input.entryPath), catch: fail }),
+          ),
+        );
       return "removed";
     case "copied":
       if (input.state.contentHash !== input.state.markerHash) {

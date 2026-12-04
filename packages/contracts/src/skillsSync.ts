@@ -44,7 +44,12 @@ export const SkillTrashEntry = Schema.Struct({
 });
 export type SkillTrashEntry = typeof SkillTrashEntry.Type;
 
-export const SkillFrontmatterState = Schema.Literals(["ok", "missing", "malformed", "name-mismatch"]);
+export const SkillFrontmatterState = Schema.Literals([
+  "ok",
+  "missing",
+  "malformed",
+  "name-mismatch",
+]);
 export type SkillFrontmatterState = typeof SkillFrontmatterState.Type;
 
 /** Which machines (environment ids) an item is fanned out on; others only park it. */

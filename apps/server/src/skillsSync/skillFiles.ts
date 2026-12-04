@@ -95,7 +95,10 @@ export const listSkillFiles = Effect.fn("skillFiles.list")(function* (dir: strin
         if (entry.type === "Directory") {
           yield* walk(child);
         } else if (entry.type === "File") {
-          if (entry.name === ".DS_Store" || (relative === "" && entry.name === MANAGED_MARKER_FILE)) {
+          if (
+            entry.name === ".DS_Store" ||
+            (relative === "" && entry.name === MANAGED_MARKER_FILE)
+          ) {
             continue;
           }
           const info = yield* fileSystem
