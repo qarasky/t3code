@@ -102,10 +102,14 @@ const makeWith = Effect.fn("SkillSources.make")(function* (options: SkillSources
     (cause?: unknown): SkillSourceError =>
       new SkillSourceError({ reason, cause });
 
-  const staging = fileSystem.makeDirectory(stagingRoot, { recursive: true }).pipe(
-    Effect.andThen(fileSystem.makeTempDirectoryScoped({ directory: stagingRoot, prefix: "add-" })),
-    Effect.mapError(fail("io")),
-  );
+  const staging = fileSystem
+    .makeDirectory(stagingRoot, { recursive: true })
+    .pipe(
+      Effect.andThen(
+        fileSystem.makeTempDirectoryScoped({ directory: stagingRoot, prefix: "add-" }),
+      ),
+      Effect.mapError(fail("io")),
+    );
 
   /** Validates `dir`, names it from its frontmatter (or `fallbackName`) and adopts it. */
   const adopt = Effect.fn("SkillSources.adopt")(function* (
@@ -145,57 +149,59 @@ const makeWith = Effect.fn("SkillSources.make")(function* (options: SkillSources
     );
   });
 
-  const unzip = Effect.fn("SkillSources.unzip")(
-    function* (archivePath: string, destination: string) {
-      // yauzl's strictFileNames rejects `..` and absolute names while reading the entry.
-      const archive = yield* openZipArchive(archivePath, (_detail, cause) =>
-        /invalid relative path|absolute path|invalid characters/i.test(String(cause))
-          ? fail("unsafe-path")(cause)
-          : fail("io")(cause),
-      );
-      let files = 0;
-      let bytes = 0;
-      for (;;) {
-        const entry = yield* archive.next;
-        if (!entry) break;
-        const name = entry.fileName;
-        if (name.startsWith("__MACOSX/") || name.endsWith("/.DS_Store") || name === ".DS_Store") {
-          continue;
-        }
-        const unixMode = entry.externalFileAttributes >>> 16;
-        const unixType = unixMode & 0o170000;
-        const isDirectory = name.endsWith("/");
-        const target = path.resolve(destination, name);
-        if (
-          name.startsWith("/") ||
-          name.includes("\\") ||
-          name.split("/").includes("..") ||
-          !target.startsWith(`${destination}${path.sep}`) ||
-          (unixType !== 0 && unixType !== (isDirectory ? 0o040000 : 0o100000))
-        ) {
-          return yield* fail("unsafe-path")();
-        }
-        if (isDirectory) {
-          yield* fileSystem.makeDirectory(target, { recursive: true }).pipe(Effect.mapError(fail("io")));
-          continue;
-        }
-        files += 1;
-        bytes += entry.uncompressedSize;
-        if (files > SKILL_MAX_FILES || bytes > SKILL_MAX_BYTES) return yield* fail("too-large")();
-        yield* fileSystem
-          .makeDirectory(path.dirname(target), { recursive: true })
-          .pipe(Effect.mapError(fail("io")));
-        yield* Effect.gen(function* () {
-          const readable = yield* archive.streamEntry(entry);
-          yield* EffectNodeStream.fromReadable<Uint8Array, SkillSourceError>({
-            evaluate: () => readable,
-            onError: fail("io"),
-          }).pipe(Stream.run(fileSystem.sink(target, { flag: "wx" })), Effect.mapError(fail("io")));
-        }).pipe(Effect.scoped);
+  const unzip = Effect.fn("SkillSources.unzip")(function* (
+    archivePath: string,
+    destination: string,
+  ) {
+    // yauzl's strictFileNames rejects `..` and absolute names while reading the entry.
+    const archive = yield* openZipArchive(archivePath, (_detail, cause) =>
+      /invalid relative path|absolute path|invalid characters/i.test(String(cause))
+        ? fail("unsafe-path")(cause)
+        : fail("io")(cause),
+    );
+    let files = 0;
+    let bytes = 0;
+    for (;;) {
+      const entry = yield* archive.next;
+      if (!entry) break;
+      const name = entry.fileName;
+      if (name.startsWith("__MACOSX/") || name.endsWith("/.DS_Store") || name === ".DS_Store") {
+        continue;
       }
-    },
-    Effect.scoped,
-  );
+      const unixMode = entry.externalFileAttributes >>> 16;
+      const unixType = unixMode & 0o170000;
+      const isDirectory = name.endsWith("/");
+      const target = path.resolve(destination, name);
+      if (
+        name.startsWith("/") ||
+        name.includes("\\") ||
+        name.split("/").includes("..") ||
+        !target.startsWith(`${destination}${path.sep}`) ||
+        (unixType !== 0 && unixType !== (isDirectory ? 0o040000 : 0o100000))
+      ) {
+        return yield* fail("unsafe-path")();
+      }
+      if (isDirectory) {
+        yield* fileSystem
+          .makeDirectory(target, { recursive: true })
+          .pipe(Effect.mapError(fail("io")));
+        continue;
+      }
+      files += 1;
+      bytes += entry.uncompressedSize;
+      if (files > SKILL_MAX_FILES || bytes > SKILL_MAX_BYTES) return yield* fail("too-large")();
+      yield* fileSystem
+        .makeDirectory(path.dirname(target), { recursive: true })
+        .pipe(Effect.mapError(fail("io")));
+      yield* Effect.gen(function* () {
+        const readable = yield* archive.streamEntry(entry);
+        yield* EffectNodeStream.fromReadable<Uint8Array, SkillSourceError>({
+          evaluate: () => readable,
+          onError: fail("io"),
+        }).pipe(Stream.run(fileSystem.sink(target, { flag: "wx" })), Effect.mapError(fail("io")));
+      }).pipe(Effect.scoped);
+    }
+  }, Effect.scoped);
 
   const fromZip = Effect.fn("SkillSources.fromZip")(
     function* (input: { readonly fileName: string; readonly bytes: Uint8Array }) {
@@ -207,7 +213,9 @@ const makeWith = Effect.fn("SkillSources.make")(function* (options: SkillSources
       yield* fileSystem.makeDirectory(raw).pipe(Effect.mapError(fail("io")));
       yield* unzip(archivePath, raw);
       const baseName = path.basename(input.fileName).replace(/\.zip$/i, "");
-      if (yield* fileSystem.exists(path.join(raw, "SKILL.md")).pipe(Effect.orElseSucceed(() => false))) {
+      if (
+        yield* fileSystem.exists(path.join(raw, "SKILL.md")).pipe(Effect.orElseSucceed(() => false))
+      ) {
         return yield* adopt(raw, baseName, { kind: "upload", fileName: input.fileName });
       }
       const entries = yield* fileSystem.readDirectory(raw).pipe(Effect.mapError(fail("io")));
@@ -239,7 +247,9 @@ const makeWith = Effect.fn("SkillSources.make")(function* (options: SkillSources
       .pipe(
         Effect.mapError(fail("git-failed")),
         Effect.flatMap((output) =>
-          output.code === 0 ? Effect.succeed(output.stdout.trim()) : Effect.fail(fail("git-failed")()),
+          output.code === 0
+            ? Effect.succeed(output.stdout.trim())
+            : Effect.fail(fail("git-failed")()),
         ),
       );
 
@@ -259,8 +269,10 @@ const makeWith = Effect.fn("SkillSources.make")(function* (options: SkillSources
         checkout,
       ]);
       const sha = yield* git(["rev-parse", "HEAD"], checkout);
-      const skillDir = parsed.subpath === "" ? checkout : path.join(checkout, ...parsed.subpath.split("/"));
-      if (!path.resolve(skillDir).startsWith(path.resolve(checkout))) return yield* fail("bad-url")();
+      const skillDir =
+        parsed.subpath === "" ? checkout : path.join(checkout, ...parsed.subpath.split("/"));
+      if (!path.resolve(skillDir).startsWith(path.resolve(checkout)))
+        return yield* fail("bad-url")();
       const picked = path.join(dir, "picked");
       yield* fileSystem.copy(skillDir, picked).pipe(Effect.mapError(fail("no-skill-md")));
       yield* fileSystem
@@ -284,5 +296,6 @@ const makeWith = Effect.fn("SkillSources.make")(function* (options: SkillSources
   return SkillSources.of({ fromZip, fromGithub });
 });
 
-export const layerWith = (options: SkillSourcesOptions) => Layer.effect(SkillSources, makeWith(options));
+export const layerWith = (options: SkillSourcesOptions) =>
+  Layer.effect(SkillSources, makeWith(options));
 export const layer = layerWith({});

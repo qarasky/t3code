@@ -30,11 +30,7 @@ function makeZip(files: Record<string, string>): Uint8Array {
     local.setUint32(18, data.length, true);
     local.setUint32(22, data.length, true);
     local.setUint16(26, nameBytes.length, true);
-    const localBytes = new Uint8Array([
-      ...new Uint8Array(local.buffer),
-      ...nameBytes,
-      ...data,
-    ]);
+    const localBytes = new Uint8Array([...new Uint8Array(local.buffer), ...nameBytes, ...data]);
     const central = new DataView(new ArrayBuffer(46));
     central.setUint32(0, 0x02014b50, true);
     central.setUint16(4, 20, true);
@@ -188,7 +184,12 @@ it.layer(NodeServices.layer)("SkillSources", (it) => {
         }),
       );
       assert.strictEqual(skill.name, "remote");
-      assert.deepStrictEqual(skill.origin, { kind: "github", url, ref: sha, subpath: "skills/remote" });
+      assert.deepStrictEqual(skill.origin, {
+        kind: "github",
+        url,
+        ref: sha,
+        subpath: "skills/remote",
+      });
     }).pipe(Effect.provide(ProcessRunner.layer)),
   );
 });

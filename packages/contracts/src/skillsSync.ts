@@ -1,6 +1,12 @@
 // fork: skills-sync — wire contracts for Settings → Skills & tools.
 import * as Schema from "effect/Schema";
+import * as Rpc from "effect/rpc/Rpc";
 
+import {
+  AuthOrchestrationReadScope,
+  AuthSettingsWriteScope,
+  EnvironmentAuthorizationError,
+} from "./auth.ts";
 import { ProviderInstanceId } from "./providerInstance.ts";
 
 export const SkillName = Schema.String.check(
@@ -206,3 +212,74 @@ export class SkillsOperationError extends Schema.TaggedError<SkillsOperationErro
     return `Skills ${this.operation} failed: ${this.reason}.`;
   }
 }
+
+export const SKILLS_WS_METHODS = {
+  skillsList: "skills.list",
+  skillsRead: "skills.read",
+  skillsSave: "skills.save",
+  skillsRename: "skills.rename",
+  skillsSetAgents: "skills.setAgents",
+  skillsSetMachines: "skills.setMachines",
+  skillsDelete: "skills.delete",
+  skillsRestore: "skills.restore",
+  skillsRelease: "skills.release",
+  skillsImportScan: "skills.importScan",
+  skillsImportApply: "skills.importApply",
+  skillsAddZip: "skills.addZip",
+  skillsAddGithub: "skills.addGithub",
+  skillsReconcile: "skills.reconcile",
+} as const;
+
+const skillsError = Schema.Union([SkillsOperationError, EnvironmentAuthorizationError]);
+const skillsRpc = <
+  const Tag extends string,
+  Payload extends Schema.Top,
+  Success extends Schema.Top,
+>(
+  tag: Tag,
+  payload: Payload,
+  success: Success,
+) => Rpc.make(tag, { payload, success, error: skillsError });
+
+export const SKILLS_RPCS = [
+  skillsRpc(SKILLS_WS_METHODS.skillsList, SkillsEmptyInput, SkillsListResult),
+  skillsRpc(SKILLS_WS_METHODS.skillsRead, SkillsNameInput, SkillsReadResult),
+  skillsRpc(SKILLS_WS_METHODS.skillsSave, SkillsSaveInput, ManagedSkillView),
+  skillsRpc(SKILLS_WS_METHODS.skillsRename, SkillsRenameInput, ManagedSkillView),
+  skillsRpc(SKILLS_WS_METHODS.skillsSetAgents, SkillsSetAgentsInput, ManagedSkillView),
+  skillsRpc(SKILLS_WS_METHODS.skillsSetMachines, SkillsSetMachinesInput, ManagedSkillView),
+  skillsRpc(SKILLS_WS_METHODS.skillsDelete, SkillsNameInput, SkillTrashEntry),
+  skillsRpc(SKILLS_WS_METHODS.skillsRestore, SkillsRestoreInput, ManagedSkillView),
+  skillsRpc(SKILLS_WS_METHODS.skillsRelease, SkillsNameInput, SkillsEmptyInput),
+  skillsRpc(SKILLS_WS_METHODS.skillsImportScan, SkillsEmptyInput, SkillsImportScanResult),
+  skillsRpc(SKILLS_WS_METHODS.skillsImportApply, SkillsImportApplyInput, SkillImportResult),
+  skillsRpc(SKILLS_WS_METHODS.skillsAddZip, SkillsAddZipInput, ManagedSkillView),
+  skillsRpc(SKILLS_WS_METHODS.skillsAddGithub, SkillsAddGithubInput, ManagedSkillView),
+  skillsRpc(SKILLS_WS_METHODS.skillsReconcile, SkillsEmptyInput, SkillsReconcileResult),
+] as const;
+
+export const SKILLS_WRITE_SCOPES = {
+  [SKILLS_WS_METHODS.skillsSave]: AuthSettingsWriteScope,
+  [SKILLS_WS_METHODS.skillsRename]: AuthSettingsWriteScope,
+  [SKILLS_WS_METHODS.skillsSetAgents]: AuthSettingsWriteScope,
+  [SKILLS_WS_METHODS.skillsSetMachines]: AuthSettingsWriteScope,
+  [SKILLS_WS_METHODS.skillsDelete]: AuthSettingsWriteScope,
+  [SKILLS_WS_METHODS.skillsRestore]: AuthSettingsWriteScope,
+  [SKILLS_WS_METHODS.skillsRelease]: AuthSettingsWriteScope,
+  [SKILLS_WS_METHODS.skillsImportApply]: AuthSettingsWriteScope,
+  [SKILLS_WS_METHODS.skillsAddZip]: AuthSettingsWriteScope,
+  [SKILLS_WS_METHODS.skillsAddGithub]: AuthSettingsWriteScope,
+  [SKILLS_WS_METHODS.skillsReconcile]: AuthSettingsWriteScope,
+} as const;
+
+export const SKILLS_READ_SCOPES = {
+  [SKILLS_WS_METHODS.skillsList]: AuthOrchestrationReadScope,
+  [SKILLS_WS_METHODS.skillsRead]: AuthOrchestrationReadScope,
+  [SKILLS_WS_METHODS.skillsImportScan]: AuthOrchestrationReadScope,
+} as const;
+
+export type SkillsWsMethod = (typeof SKILLS_WS_METHODS)[keyof typeof SKILLS_WS_METHODS];
+/** Metric/trace aggregate label for every skills RPC. */
+export const SKILLS_RPC_AGGREGATES = Object.fromEntries(
+  Object.values(SKILLS_WS_METHODS).map((method) => [method, "skills"]),
+) as Readonly<Record<SkillsWsMethod, "skills">>;

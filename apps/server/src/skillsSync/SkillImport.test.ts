@@ -140,7 +140,9 @@ it.layer(NodeServices.layer)("SkillImport", (it) => {
         assert.isFalse(yield* fileSystem.exists(path.join(harness.sharedDir, "shared")));
         assert.include(yield* store.readSkillMd(SkillName.make("diff")), "codex");
         assert.include(yield* store.readSkillMd(SkillName.make("wrongname")), "name: wrongname");
-        const dupes = yield* fileSystem.readDirectory(path.join(store.trashDir, "import-duplicates"));
+        const dupes = yield* fileSystem.readDirectory(
+          path.join(store.trashDir, "import-duplicates"),
+        );
         assert.strictEqual(dupes.length, 2);
         assert.deepStrictEqual(yield* importer.scan, []);
       }).pipe(Effect.provide(harness.layer));
@@ -184,10 +186,14 @@ it.layer(NodeServices.layer)("SkillImport", (it) => {
       yield* Effect.gen(function* () {
         const store = yield* SkillStore.SkillStore;
         const fanout = yield* SkillFanout.SkillFanout;
-        yield* store.adoptDirectory(SkillName.make("crash"), path.join(harness.claudeDir, "crash"), {
-          kind: "import",
-          fromPath: path.join(harness.claudeDir, "crash"),
-        });
+        yield* store.adoptDirectory(
+          SkillName.make("crash"),
+          path.join(harness.claudeDir, "crash"),
+          {
+            kind: "import",
+            fromPath: path.join(harness.claudeDir, "crash"),
+          },
+        );
         yield* fanout.reconcile;
         assert.isTrue(yield* isLink(path.join(harness.claudeDir, "crash")));
         assert.isTrue(yield* isLink(path.join(harness.codexDir, "crash")));

@@ -87,7 +87,9 @@ const make = Effect.gen(function* () {
         const described = yield* describeSource(source, name);
         if (described === undefined) continue;
         const list = byName.get(name) ?? [];
-        if (!list.some((existing) => path.resolve(existing.path) === path.resolve(described.path))) {
+        if (
+          !list.some((existing) => path.resolve(existing.path) === path.resolve(described.path))
+        ) {
           list.push(described);
         }
         byName.set(name, list);
@@ -152,31 +154,30 @@ const make = Effect.gen(function* () {
     return undefined;
   });
 
-  const apply = Effect.fn("SkillImport.apply")(
-    function* (selections: ReadonlyArray<SkillImportSelection>) {
-      const candidates = yield* scan;
-      const imported: Array<SkillName> = [];
-      const failed: Array<{ name: SkillName; reason: FailureReason }> = [];
-      for (const selection of selections) {
-        const reason = yield* applyOne(selection, candidates);
-        if (reason === undefined) imported.push(selection.name);
-        else failed.push({ name: selection.name, reason });
-      }
-      if (imported.length > 0) {
-        yield* fanout.reconcile.pipe(
-          Effect.catchTags({
-            SkillLinkError: (error) =>
-              Effect.logWarning("skills import: re-link failed").pipe(
-                Effect.annotateLogs({ operation: error.operation }),
-              ),
-          }),
-        );
-      }
-      const result: SkillImportResult = { imported, failed };
-      return result;
-    },
-    Effect.provide(services),
-  );
+  const apply = Effect.fn("SkillImport.apply")(function* (
+    selections: ReadonlyArray<SkillImportSelection>,
+  ) {
+    const candidates = yield* scan;
+    const imported: Array<SkillName> = [];
+    const failed: Array<{ name: SkillName; reason: FailureReason }> = [];
+    for (const selection of selections) {
+      const reason = yield* applyOne(selection, candidates);
+      if (reason === undefined) imported.push(selection.name);
+      else failed.push({ name: selection.name, reason });
+    }
+    if (imported.length > 0) {
+      yield* fanout.reconcile.pipe(
+        Effect.catchTags({
+          SkillLinkError: (error) =>
+            Effect.logWarning("skills import: re-link failed").pipe(
+              Effect.annotateLogs({ operation: error.operation }),
+            ),
+        }),
+      );
+    }
+    const result: SkillImportResult = { imported, failed };
+    return result;
+  }, Effect.provide(services));
 
   return SkillImport.of({ scan, apply });
 });
