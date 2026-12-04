@@ -199,6 +199,7 @@ export const SkillsOperationReason = Schema.Literals([
   "io",
   "conflict",
   "unsupported",
+  "cli-failed",
 ]);
 export type SkillsOperationReason = typeof SkillsOperationReason.Type;
 
@@ -363,6 +364,45 @@ export const McpImportResult = Schema.Struct({
 });
 export type McpImportResult = typeof McpImportResult.Type;
 
+// Stage 4: Claude Code and Codex plugins, installed through their own CLIs.
+
+export const ManagedPluginView = Schema.Struct({
+  /** `plugin:<agent>:<plugin>@<marketplace>`. */
+  id: Schema.String,
+  agent: PluginAgentKind,
+  plugin: Schema.String,
+  marketplace: Schema.String,
+  marketplaceSource: Schema.String,
+  enabled: Schema.Boolean,
+  exposeSkills: Schema.Boolean,
+  version: Schema.NullOr(Schema.String),
+  /** Skills the plugin ships, by folder name. */
+  skills: Schema.Array(Schema.String),
+});
+export type ManagedPluginView = typeof ManagedPluginView.Type;
+
+export const PluginsListResult = Schema.Struct({
+  plugins: Schema.Array(ManagedPluginView),
+  /** Agents whose plugin registry was found on this machine. */
+  agents: Schema.Array(PluginAgentKind),
+});
+export type PluginsListResult = typeof PluginsListResult.Type;
+
+const PluginToken = Schema.String.check(Schema.isPattern(/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/));
+export const PluginsInstallInput = Schema.Struct({
+  agent: PluginAgentKind,
+  plugin: PluginToken,
+  marketplace: PluginToken,
+  /** For a marketplace this machine does not know yet: `owner/repo`, a URL or a path. */
+  marketplaceSource: Schema.String,
+});
+export const PluginsIdInput = Schema.Struct({ id: Schema.String });
+export const PluginsSetEnabledInput = Schema.Struct({ id: Schema.String, enabled: Schema.Boolean });
+export const PluginsSetExposeSkillsInput = Schema.Struct({
+  id: Schema.String,
+  exposeSkills: Schema.Boolean,
+});
+
 export const SKILLS_WS_METHODS = {
   skillsList: "skills.list",
   skillsRead: "skills.read",
@@ -386,6 +426,11 @@ export const SKILLS_WS_METHODS = {
   skillsSyncResolveConflict: "skills.syncResolveConflict",
   skillsMcpImportScan: "skills.mcpImportScan",
   skillsMcpImportApply: "skills.mcpImportApply",
+  skillsPluginsList: "skills.pluginsList",
+  skillsPluginsInstall: "skills.pluginsInstall",
+  skillsPluginsRemove: "skills.pluginsRemove",
+  skillsPluginsSetEnabled: "skills.pluginsSetEnabled",
+  skillsPluginsSetExposeSkills: "skills.pluginsSetExposeSkills",
 } as const;
 
 const skillsError = Schema.Union([SkillsOperationError, EnvironmentAuthorizationError]);
@@ -427,6 +472,15 @@ export const SKILLS_RPCS = [
   ),
   skillsRpc(SKILLS_WS_METHODS.skillsMcpImportScan, SkillsEmptyInput, McpImportScanResult),
   skillsRpc(SKILLS_WS_METHODS.skillsMcpImportApply, McpImportApplyInput, McpImportResult),
+  skillsRpc(SKILLS_WS_METHODS.skillsPluginsList, SkillsEmptyInput, PluginsListResult),
+  skillsRpc(SKILLS_WS_METHODS.skillsPluginsInstall, PluginsInstallInput, PluginsListResult),
+  skillsRpc(SKILLS_WS_METHODS.skillsPluginsRemove, PluginsIdInput, PluginsListResult),
+  skillsRpc(SKILLS_WS_METHODS.skillsPluginsSetEnabled, PluginsSetEnabledInput, PluginsListResult),
+  skillsRpc(
+    SKILLS_WS_METHODS.skillsPluginsSetExposeSkills,
+    PluginsSetExposeSkillsInput,
+    PluginsListResult,
+  ),
 ] as const;
 
 export const SKILLS_WRITE_SCOPES = {
@@ -450,6 +504,10 @@ export const SKILLS_WRITE_SCOPES = {
   // Agent configs hold keys; reading them is a Settings matter.
   [SKILLS_WS_METHODS.skillsMcpImportScan]: AuthSettingsWriteScope,
   [SKILLS_WS_METHODS.skillsMcpImportApply]: AuthSettingsWriteScope,
+  [SKILLS_WS_METHODS.skillsPluginsInstall]: AuthSettingsWriteScope,
+  [SKILLS_WS_METHODS.skillsPluginsRemove]: AuthSettingsWriteScope,
+  [SKILLS_WS_METHODS.skillsPluginsSetEnabled]: AuthSettingsWriteScope,
+  [SKILLS_WS_METHODS.skillsPluginsSetExposeSkills]: AuthSettingsWriteScope,
 } as const;
 
 export const SKILLS_READ_SCOPES = {
@@ -457,6 +515,7 @@ export const SKILLS_READ_SCOPES = {
   [SKILLS_WS_METHODS.skillsRead]: AuthOrchestrationReadScope,
   [SKILLS_WS_METHODS.skillsImportScan]: AuthOrchestrationReadScope,
   [SKILLS_WS_METHODS.skillsSyncStatus]: AuthOrchestrationReadScope,
+  [SKILLS_WS_METHODS.skillsPluginsList]: AuthOrchestrationReadScope,
 } as const;
 
 export type SkillsWsMethod = (typeof SKILLS_WS_METHODS)[keyof typeof SKILLS_WS_METHODS];

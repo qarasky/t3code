@@ -183,7 +183,11 @@ const makeWith = Effect.fn("SkillFanout.make")(function* (options: FanoutOptions
 
       if (write && options.enabled) {
         const wantedNames = new Set(skills.map((skill) => skill.name as string));
-        const roots = [...new Set([store.storeDir, ...skills.map((skill) => skill.rootDir)])];
+        // Plugin skills go through one stable folder; keep sweeping it when none is exposed.
+        const pluginRoot = path.join(path.dirname(store.storeDir), "plugin-skills");
+        const roots = [
+          ...new Set([store.storeDir, pluginRoot, ...skills.map((skill) => skill.rootDir)]),
+        ];
         const entries = yield* fileSystem
           .readDirectory(target.dir)
           .pipe(Effect.orElseSucceed((): ReadonlyArray<string> => []));

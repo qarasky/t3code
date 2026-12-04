@@ -116,6 +116,7 @@ import * as ThreadHandoff from "./peer/handoff/ThreadHandoff.ts";
 import * as PeerLinks from "./peer/PeerLinks.ts";
 // fork: skills-sync
 import * as McpImport from "./skillsSync/McpImport.ts";
+import * as PluginManager from "./skillsSync/PluginManager.ts";
 import * as SkillsRpc from "./skillsSync/rpcHandlers.ts";
 import * as SkillsManager from "./skillsSync/SkillsManager.ts";
 import * as SkillsSyncPeers from "./skillsSync/SkillsSyncPeers.ts";
@@ -1026,6 +1027,7 @@ const layerUnusedConfigRpcServices = Layer.mergeAll(
         Layer.mock(SyncEngine.SyncEngine)({}),
         Layer.mock(SkillsSyncPeers.SkillsSyncPeers)({}),
         Layer.mock(McpImport.McpImport)({}),
+        Layer.mock(PluginManager.PluginManager)({ providers: [] }),
       ),
     ),
   ),

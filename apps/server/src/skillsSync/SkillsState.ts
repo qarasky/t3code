@@ -50,6 +50,10 @@ export const SkillsStateDocument = Schema.Struct({
   skills: Schema.Record(Schema.String, SkillMeta),
   trash: Schema.Array(SkillTrashEntry),
   items: Schema.optionalKey(Schema.Record(Schema.String, SyncItemMeta)),
+  /** T3's own per-plugin choices, by `plugin:<agent>:<key>`. */
+  plugins: Schema.optionalKey(
+    Schema.Record(Schema.String, Schema.Struct({ exposeSkills: Schema.Boolean })),
+  ),
   peers: Schema.optionalKey(
     Schema.Record(
       Schema.String,

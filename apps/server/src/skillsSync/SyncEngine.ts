@@ -42,6 +42,8 @@ export class SyncWriteError extends Schema.TaggedError<SyncWriteError>()("SyncWr
 /** One kind of synced item: skills, MCP servers, plugins or secrets. */
 export interface SyncItemProvider {
   readonly prefix: "skill" | "mcp" | "plugin" | "secret";
+  /** Which ids this provider answers for, when several share a prefix; default: the prefix. */
+  readonly owns?: (id: string) => boolean;
   /** Secrets travel only server to server over a peer link, never through a client. */
   readonly secret: boolean;
   /**
@@ -108,7 +110,10 @@ const make = Effect.gen(function* () {
   const conflictsDir = path.join(state.stateDir, "skills-conflicts");
   const environmentId = identity.getEnvironmentId.pipe(Effect.map((id) => id as string));
 
-  const providerFor = (id: string) => providers.find((provider) => id.startsWith(`${provider.prefix}:`));
+  const providerFor = (id: string) =>
+    providers.find((provider) =>
+      provider.owns ? provider.owns(id) : id.startsWith(`${provider.prefix}:`),
+    );
   const conflictFile = (id: string) =>
     path.join(conflictsDir, `${NodeCrypto.createHash("sha256").update(id).digest("hex")}.json`);
   const nowIso = DateTime.now.pipe(Effect.map(DateTime.formatIso));

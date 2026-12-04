@@ -5,6 +5,7 @@ import * as ProcessRunner from "../processRunner.ts";
 import * as AgentSkillTargets from "./AgentSkillTargets.ts";
 import * as McpImport from "./McpImport.ts";
 import { makeMcpSyncProviders } from "./McpSyncProviders.ts";
+import * as PluginManager from "./PluginManager.ts";
 import * as SkillsRpc from "./rpcHandlers.ts";
 import * as SkillFanout from "./SkillFanout.ts";
 import * as SkillImport from "./SkillImport.ts";
@@ -22,7 +23,8 @@ const providersLayer = Layer.effect(
   Effect.gen(function* () {
     const skills = yield* makeSkillSyncProvider;
     const mcp = yield* makeMcpSyncProviders;
-    return SyncEngine.SyncProviders.of({ providers: [skills, ...mcp] });
+    const plugins = yield* PluginManager.PluginManager;
+    return SyncEngine.SyncProviders.of({ providers: [skills, ...mcp, ...plugins.providers] });
   }),
 );
 
@@ -31,11 +33,13 @@ export const layer = Layer.mergeAll(SkillsRpc.layer, SkillsSyncPeers.layerLoop).
   Layer.provideMerge(SkillsSyncPeers.layer),
   Layer.provideMerge(SyncEngine.layer),
   Layer.provideMerge(providersLayer),
+  Layer.provideMerge(PluginManager.layer),
   Layer.provideMerge(SkillsManager.layer),
   Layer.provideMerge(McpImport.layer),
   Layer.provideMerge(SkillImport.layer),
   Layer.provideMerge(SkillSources.layer),
   Layer.provideMerge(SkillFanout.layer),
+  Layer.provideMerge(PluginManager.layerExtraSkills),
   Layer.provideMerge(SkillStore.layer),
   Layer.provideMerge(SkillsState.layer),
   Layer.provideMerge(AgentSkillTargets.layer),

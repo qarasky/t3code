@@ -49,6 +49,16 @@ export const toOperationError =
           return "too-large";
         case "SkillSourceError":
           return error.reason as SkillsOperationReason;
+        case "PluginError":
+          return (
+            {
+              "not-found": "not-found",
+              unavailable: "unsupported",
+              "cli-failed": "cli-failed",
+              invalid: "invalid-name",
+              io: "io",
+            } as const
+          )[error.reason as "not-found" | "unavailable" | "cli-failed" | "invalid" | "io"];
         default:
           return "io";
       }

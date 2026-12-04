@@ -30,6 +30,7 @@ import * as HttpIncomingMessage from "effect/http/HttpIncomingMessage";
 
 import * as EnvironmentAuth from "../auth/EnvironmentAuth.ts";
 import * as PeerLinks from "../peer/PeerLinks.ts";
+import * as PluginManager from "./PluginManager.ts";
 import * as SkillsManager from "./SkillsManager.ts";
 import * as SkillsState from "./SkillsState.ts";
 import * as SyncEngine from "./SyncEngine.ts";
@@ -187,13 +188,16 @@ const loop = Effect.gen(function* () {
   const peers = yield* SkillsSyncPeers;
   const manager = yield* SkillsManager.SkillsManager;
   const engine = yield* SyncEngine.SyncEngine;
+  const plugins = yield* PluginManager.PluginManager;
   const syncQuietly = peers.syncNow.pipe(
     Effect.asVoid,
     Effect.catch((error) =>
       Effect.logWarning("skills sync: round failed").pipe(Effect.annotateLogs({ error: error._tag })),
     ),
   );
-  yield* Stream.merge(manager.changes, engine.applied).pipe(
+  yield* Stream.mergeAll([manager.changes, plugins.changes, engine.applied], {
+    concurrency: "unbounded",
+  }).pipe(
     Stream.debounce(DEBOUNCE),
     Stream.runForEach(() => syncQuietly),
     Effect.forkScoped,

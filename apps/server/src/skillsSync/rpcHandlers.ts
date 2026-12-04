@@ -4,6 +4,7 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 
 import * as McpImport from "./McpImport.ts";
+import * as PluginManager from "./PluginManager.ts";
 import * as SkillsManager from "./SkillsManager.ts";
 import * as SkillsSyncPeers from "./SkillsSyncPeers.ts";
 import * as SyncEngine from "./SyncEngine.ts";
@@ -17,6 +18,7 @@ const makeHandlers = (
   engine: SyncEngine.SyncEngine["Service"],
   peers: SkillsSyncPeers.SkillsSyncPeers["Service"],
   mcpImport: McpImport.McpImport["Service"],
+  plugins: PluginManager.PluginManager["Service"],
 ) => {
   const op = SkillsManager.toOperationError;
   return {
@@ -77,6 +79,27 @@ const makeHandlers = (
       readonly ids: ReadonlyArray<string>;
       readonly removeFromSource: boolean;
     }) => mcpImport.apply(input).pipe(Effect.mapError(op("mcpImportApply"))),
+    [SKILLS_WS_METHODS.skillsPluginsList]: (_input: {}) =>
+      plugins.list.pipe(Effect.mapError(op("pluginsList"))),
+    [SKILLS_WS_METHODS.skillsPluginsInstall]: (input: {
+      readonly agent: "claude" | "codex";
+      readonly plugin: string;
+      readonly marketplace: string;
+      readonly marketplaceSource: string;
+    }) => plugins.install(input).pipe(Effect.mapError(op("pluginsInstall"))),
+    [SKILLS_WS_METHODS.skillsPluginsRemove]: (input: { readonly id: string }) =>
+      plugins.remove(input.id).pipe(Effect.mapError(op("pluginsRemove"))),
+    [SKILLS_WS_METHODS.skillsPluginsSetEnabled]: (input: {
+      readonly id: string;
+      readonly enabled: boolean;
+    }) => plugins.setEnabled(input.id, input.enabled).pipe(Effect.mapError(op("pluginsSetEnabled"))),
+    [SKILLS_WS_METHODS.skillsPluginsSetExposeSkills]: (input: {
+      readonly id: string;
+      readonly exposeSkills: boolean;
+    }) =>
+      plugins
+        .setExposeSkills(input.id, input.exposeSkills)
+        .pipe(Effect.mapError(op("pluginsSetExposeSkills"))),
   };
 };
 
@@ -92,6 +115,9 @@ export const layer = Layer.effect(
     const engine = yield* SyncEngine.SyncEngine;
     const peers = yield* SkillsSyncPeers.SkillsSyncPeers;
     const mcpImport = yield* McpImport.McpImport;
-    return SkillsRpcHandlers.of({ handlers: makeHandlers(manager, engine, peers, mcpImport) });
+    const plugins = yield* PluginManager.PluginManager;
+    return SkillsRpcHandlers.of({
+      handlers: makeHandlers(manager, engine, peers, mcpImport, plugins),
+    });
   }),
 );
