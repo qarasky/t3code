@@ -91,7 +91,6 @@ it.layer(NodeServices.layer)("hashSkillDirectory", (it) => {
   it.effect("rejects a tree over 2,000 files", () =>
     Effect.gen(function* () {
       const fileSystem = yield* FileSystem.FileSystem;
-      const path = yield* Path.Path;
       const temp = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-skill-hash-" });
       const files: Record<string, string> = { "SKILL.md": "x" };
       for (let index = 0; index < 2_000; index += 1) files[`f/${index}.txt`] = "";

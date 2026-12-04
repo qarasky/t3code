@@ -29,7 +29,7 @@
 
 1. A same-named foreign skill already in `~/.claude/skills` (user's own folder): must stay untouched and show `occupied`, never be replaced silently. Test in Task 5.
 2. A skill directory that is a symlink into somewhere else (e.g. a plugin cache) or a broken symlink at import: import must not follow-and-move the external target. Test in Task 6.
-3. Deleting a skill while an agent folder holds a *copy* (Windows fallback) that the user edited locally: copy content differs from store, so removal must move the copy to trash, not delete it. Test in Task 5.
+3. Deleting a skill while an agent folder holds a _copy_ (Windows fallback) that the user edited locally: copy content differs from store, so removal must move the copy to trash, not delete it. Test in Task 5.
 4. Two provider instances sharing one skill directory (two Claude accounts with the same `CLAUDE_CONFIG_DIR`, or Codex instances sharing `sharedHomePath`): one link, not a race of two writes. Test in Task 4.
 5. Server restart after a crash mid-import (folder moved into store, link not yet created): startup reconcile must create the link, and nothing is lost. Test in Task 6.
 
@@ -40,6 +40,7 @@
 Research only, no product code. Its output fixes the target-directory table used in Task 4.
 
 **Files:**
+
 - Create: `docs/superpowers/specs/2026-12-04-skills-sync-agent-dirs.md`
 
 - [ ] **Step 1:** For each agent (Claude Code 2.1.x, codex-cli 0.169.x, OpenCode, Antigravity) determine from its docs and source which **user-level** folders it scans for `SKILL.md` skills, in what precedence, and whether it also reads another agent's folder (candidates: `~/.claude/skills`, `$CODEX_HOME/skills`, `~/.agents/skills`, `~/.config/opencode/skills`, `~/.gemini/config/skills`). Check T3's own discovery first: `apps/server/src/provider/Drivers/ClaudeSkills.ts`, `AntigravitySkills.ts`, `CodexHomeLayout.ts` (`skills` is a shared dir), `apps/server/src/provider/antigravityAuthSupport.ts:319` (profile skills are linked to `~/.gemini/config/skills`), and `packages/provider-opencode/src/server/OpenCodeRuntime.ts`.
@@ -50,10 +51,12 @@ Research only, no product code. Its output fixes the target-directory table used
 ### Task 1: Pure helpers: names, frontmatter, content hash
 
 **Files:**
+
 - Create: `apps/server/src/skillsSync/skillFiles.ts`
 - Test: `apps/server/src/skillsSync/skillFiles.test.ts`
 
 **Interfaces:**
+
 - Produces:
   - `isManagedSkillName(name: string): boolean`
   - `type SkillFrontmatterCheck = { kind: "ok"; name: string; description: string } | { kind: "missing" } | { kind: "malformed" } | { kind: "name-mismatch"; name: string; description: string }`
@@ -96,10 +99,12 @@ it.effect("rejects a tree over 2,000 files with SkillTooLargeError{limit:'files'
 ### Task 2: Link strategy
 
 **Files:**
+
 - Create: `apps/server/src/skillsSync/skillLinks.ts`
 - Test: `apps/server/src/skillsSync/skillLinks.test.ts`
 
 **Interfaces:**
+
 - Consumes: `hashSkillDirectory` (Task 1).
 - Produces:
   - `type ManagedMarker = { store: string; name: string; contentHash: string }` written as JSON to `<copy>/.t3-managed`.
@@ -123,11 +128,13 @@ it.effect("rejects a tree over 2,000 files with SkillTooLargeError{limit:'files'
 ### Task 3: Skill store service
 
 **Files:**
+
 - Create: `apps/server/src/skillsSync/SkillStore.ts`
 - Create: `packages/contracts/src/skillsSync.ts` (schemas only in this task)
 - Test: `apps/server/src/skillsSync/SkillStore.test.ts`
 
 **Interfaces:**
+
 - Produces in contracts (`packages/contracts/src/skillsSync.ts`, export from the package the way sibling modules are exported):
   - `SkillName` (string schema with the name pattern, branded `SkillName`)
   - `SkillAgentKind = Schema.Literals(["claudeAgent", "codex", "opencode", "antigravity"])`
@@ -155,11 +162,13 @@ it.effect("rejects a tree over 2,000 files with SkillTooLargeError{limit:'files'
 ### Task 4: Agent skill targets
 
 **Files:**
+
 - Create: `apps/server/src/skillsSync/AgentSkillTargets.ts`
 - Modify: `apps/server/src/provider/Drivers/ClaudeSkills.ts` only if Task 0 shows a needed resolver is private (export it; mark `// fork: skills-sync`). Prefer reusing the logic in `apps/server/src/project/AgentSessionScanner.ts:1985-2010` (Claude config dir, Codex `sharedHomePath`) by extracting nothing; call the same exported helpers it calls.
 - Test: `apps/server/src/skillsSync/AgentSkillTargets.test.ts`
 
 **Interfaces:**
+
 - Consumes: `ServerSettingsService.getSettings` (`providerInstances`), `HostProcess.HomeDirectory`, `HostProcess.Platform`, process env, Task 0 table.
 - Produces:
   - `type SkillTarget = { agent: SkillAgentKind; instanceIds: ReadonlyArray<ProviderInstanceId>; dir: string; sharesWith: ReadonlyArray<SkillAgentKind> }`
@@ -173,10 +182,12 @@ it.effect("rejects a tree over 2,000 files with SkillTooLargeError{limit:'files'
 ### Task 5: Fan-out reconcile
 
 **Files:**
+
 - Create: `apps/server/src/skillsSync/SkillFanout.ts`
 - Test: `apps/server/src/skillsSync/SkillFanout.test.ts`
 
 **Interfaces:**
+
 - Consumes: `SkillStore.list/storeDir/trashDir`, `AgentSkillTargets.resolve`, `classifyAgentEntry`, `placeManagedEntry`, `removeManagedEntry`, `hashSkillDirectory`.
 - Produces (schemas in `packages/contracts/src/skillsSync.ts`, used by the RPC in Task 8):
   - `SkillLinkState = Schema.Literals(["linked", "copied", "missing", "occupied", "broken", "off", "unsupported", "fanout-disabled"])`
@@ -185,6 +196,7 @@ it.effect("rejects a tree over 2,000 files with SkillTooLargeError{limit:'files'
   - `layer` computes `enabled = devUrl === undefined || env T3CODE_SKILLS_FANOUT === "1"`; `layerWith({ enabled })` for tests.
 
 Reconcile rules per (skill, target):
+
 - wanted = `enabled` and (`agents.mode === "all"` or the target's agent is listed).
 - wanted + `missing` → place; + `broken` → remove link and place; + `copied` with `markerHash !== store hash` and `contentHash === markerHash` → replace copy; + `copied` edited locally (`contentHash !== markerHash`) → leave it, report `copied` (stage 2 will treat it as a local edit); + `occupied` → report `occupied`, no write.
 - not wanted + managed (`linked`/`copied`/`broken`) → `removeManagedEntry`, report `off`; if the target `sharesWith` an agent that is wanted, report `unsupported` instead and do nothing.
@@ -198,10 +210,12 @@ Reconcile rules per (skill, target):
 ### Task 6: Import
 
 **Files:**
+
 - Create: `apps/server/src/skillsSync/SkillImport.ts`
 - Test: `apps/server/src/skillsSync/SkillImport.test.ts`
 
 **Interfaces:**
+
 - Consumes: `AgentSkillTargets.importSourceDirs`, `SkillStore.adoptDirectory/list`, `SkillFanout.reconcile`, `hashSkillDirectory`, `checkSkillFrontmatter`, `setFrontmatterName`, `classifyAgentEntry`.
 - Produces (contracts schemas, added to `skillsSync.ts`):
   - `SkillImportSource = { dir: string; agent: SkillAgentKind | "shared"; path: string; contentHash: string; frontmatter: "ok" | "missing" | "malformed" | "name-mismatch"; frontmatterName?: string }`
@@ -211,6 +225,7 @@ Reconcile rules per (skill, target):
 - `SkillImport` service: `scan: Effect<ReadonlyArray<SkillImportCandidate>>`, `apply(selections): Effect<SkillImportResult>`.
 
 Rules:
+
 - Scan lists real directories containing `SKILL.md` directly under each source dir. Entries that are managed (`linked`/`copied`) are skipped. A symlink or junction pointing outside the store is **listed but not importable** (`not-a-directory`) so external targets are never moved (Review Focus 2). Names failing `isManagedSkillName` are skipped.
 - Apply per selection: optionally rewrite frontmatter name; `adoptDirectory(name, sourcePath, { kind: "import", fromPath })`; every other source folder of the same name (identical or not) is moved to the trash, never deleted; then one `SkillFanout.reconcile` at the end, which places links at every source location that is a target dir.
 - Crash safety: `adoptDirectory` happens before any link work, and startup reconcile (Task 8) recreates missing links (Review Focus 5).
@@ -222,10 +237,12 @@ Rules:
 ### Task 7: Add from zip and GitHub
 
 **Files:**
+
 - Create: `apps/server/src/skillsSync/SkillSources.ts`
 - Test: `apps/server/src/skillsSync/SkillSources.test.ts`
 
 **Interfaces:**
+
 - Consumes: `openZipArchive` (`apps/server/src/zipArchive.ts`; extraction reference `apps/server/src/preview/PreviewBrowser.ts:247`), `ChildProcessSpawner` for `git`, `SkillStore.adoptDirectory`, `checkSkillFrontmatter`, size limits from Task 1.
 - Produces:
   - `SkillSources` service: `fromZip(input: { fileName: string; bytes: Uint8Array }): Effect<SkillName, SkillSourceError>`, `fromGithub(input: { url: string }): Effect<SkillName, SkillSourceError>`.
@@ -241,31 +258,34 @@ Rules:
 ### Task 8: SkillsManager, RPC, auth, server wiring
 
 **Files:**
+
 - Create: `apps/server/src/skillsSync/SkillsManager.ts`
 - Test: `apps/server/src/skillsSync/SkillsManager.test.ts`
 - Modify (hooks, each marked `// fork: skills-sync`): `packages/contracts/src/skillsSync.ts` (RPC payload/result schemas), `packages/contracts/src/rpc.ts` (`WS_METHODS` entries, `Rpc.make` definitions, add to `WsRpcGroup`), `packages/contracts/src/clientRpcPermissions.ts` (`CLIENT_GUARDED_RPC_SCOPES` for writes), `apps/server/src/auth/RpcAuthorization.ts` (`RPC_REQUIRED_SCOPES` for reads), `apps/server/src/ws.ts` (handlers), `apps/server/src/server.ts` (add `SkillsManager.layer` with its dependencies to `layerRuntimeCoreDependenciesBase` at line ~746).
 
 **Interfaces:**
+
 - Consumes: all services above.
 - Produces RPC methods (all payload/result schemas in `skillsSync.ts`; errors: one `SkillsOperationError { operation; reason }` union member per handler plus `EnvironmentAuthorizationError`):
 
-| WS_METHODS key | method string | payload | success | scope |
-|---|---|---|---|---|
-| `skillsList` | `skills.list` | `{}` | `SkillsListResult = { skills: ManagedSkillView[]; trash: SkillTrashEntry[]; fanoutEnabled: boolean }` | `AuthOrchestrationReadScope` |
-| `skillsRead` | `skills.read` | `{ name }` | `{ skillMd: string }` | `AuthOrchestrationReadScope` |
-| `skillsSave` | `skills.save` | `{ name; skillMd; create: boolean }` | `ManagedSkillView` | `AuthSettingsWriteScope` |
-| `skillsRename` | `skills.rename` | `{ from; to }` | `ManagedSkillView` | `AuthSettingsWriteScope` |
-| `skillsSetAgents` | `skills.setAgents` | `{ name; agents: SkillAgentsTarget }` | `ManagedSkillView` | `AuthSettingsWriteScope` |
-| `skillsDelete` | `skills.delete` | `{ name }` | `SkillTrashEntry` | `AuthSettingsWriteScope` |
-| `skillsRestore` | `skills.restore` | `{ trashId }` | `ManagedSkillView` | `AuthSettingsWriteScope` |
-| `skillsRelease` | `skills.release` | `{ name }` | `{}` | `AuthSettingsWriteScope` |
-| `skillsImportScan` | `skills.importScan` | `{}` | `{ candidates: SkillImportCandidate[] }` | `AuthOrchestrationReadScope` |
-| `skillsImportApply` | `skills.importApply` | `{ selections: SkillImportSelection[] }` | `SkillImportResult` | `AuthSettingsWriteScope` |
-| `skillsAddZip` | `skills.addZip` | `{ fileName; bytes: Uint8Array }` | `ManagedSkillView` | `AuthSettingsWriteScope` |
-| `skillsAddGithub` | `skills.addGithub` | `{ url }` | `ManagedSkillView` | `AuthSettingsWriteScope` |
-| `skillsReconcile` | `skills.reconcile` | `{}` | `{ statuses: SkillTargetStatus[] }` | `AuthSettingsWriteScope` |
+| WS_METHODS key      | method string        | payload                                  | success                                                                                               | scope                        |
+| ------------------- | -------------------- | ---------------------------------------- | ----------------------------------------------------------------------------------------------------- | ---------------------------- |
+| `skillsList`        | `skills.list`        | `{}`                                     | `SkillsListResult = { skills: ManagedSkillView[]; trash: SkillTrashEntry[]; fanoutEnabled: boolean }` | `AuthOrchestrationReadScope` |
+| `skillsRead`        | `skills.read`        | `{ name }`                               | `{ skillMd: string }`                                                                                 | `AuthOrchestrationReadScope` |
+| `skillsSave`        | `skills.save`        | `{ name; skillMd; create: boolean }`     | `ManagedSkillView`                                                                                    | `AuthSettingsWriteScope`     |
+| `skillsRename`      | `skills.rename`      | `{ from; to }`                           | `ManagedSkillView`                                                                                    | `AuthSettingsWriteScope`     |
+| `skillsSetAgents`   | `skills.setAgents`   | `{ name; agents: SkillAgentsTarget }`    | `ManagedSkillView`                                                                                    | `AuthSettingsWriteScope`     |
+| `skillsDelete`      | `skills.delete`      | `{ name }`                               | `SkillTrashEntry`                                                                                     | `AuthSettingsWriteScope`     |
+| `skillsRestore`     | `skills.restore`     | `{ trashId }`                            | `ManagedSkillView`                                                                                    | `AuthSettingsWriteScope`     |
+| `skillsRelease`     | `skills.release`     | `{ name }`                               | `{}`                                                                                                  | `AuthSettingsWriteScope`     |
+| `skillsImportScan`  | `skills.importScan`  | `{}`                                     | `{ candidates: SkillImportCandidate[] }`                                                              | `AuthOrchestrationReadScope` |
+| `skillsImportApply` | `skills.importApply` | `{ selections: SkillImportSelection[] }` | `SkillImportResult`                                                                                   | `AuthSettingsWriteScope`     |
+| `skillsAddZip`      | `skills.addZip`      | `{ fileName; bytes: Uint8Array }`        | `ManagedSkillView`                                                                                    | `AuthSettingsWriteScope`     |
+| `skillsAddGithub`   | `skills.addGithub`   | `{ url }`                                | `ManagedSkillView`                                                                                    | `AuthSettingsWriteScope`     |
+| `skillsReconcile`   | `skills.reconcile`   | `{}`                                     | `{ statuses: SkillTargetStatus[] }`                                                                   | `AuthSettingsWriteScope`     |
 
-  `ManagedSkillView = StoredSkill & { targets: SkillTargetStatus[] }` (the rows for that skill).
+`ManagedSkillView = StoredSkill & { targets: SkillTargetStatus[] }` (the rows for that skill).
+
 - `SkillsManager` service (`"t3/skillsSync/SkillsManager"`), one method per row above. Every mutating method runs `SkillFanout.reconcile` after the store change and returns fresh views. `release(name)`: copy the store folder as a plain folder into each target where it is currently `linked`/`copied` (replacing the managed entry), then trash the store copy.
 - Startup: `layer` runs `purgeTrash(now)` then `reconcile` once in a forked fiber, logging failures (bounded attributes, no paths with user content in error messages).
 
@@ -277,17 +297,20 @@ Rules:
 ### Task 9: Client state and the Skills & tools settings page
 
 **Files:**
+
 - Create: `packages/client-runtime/src/state/skills.ts`, `apps/web/src/state/skills.ts`, `apps/web/src/routes/_chat.settings.skills.tsx`, `apps/web/src/components/settings/skills/SkillsSettingsPanel.tsx`, `SkillsTable.tsx`, `SkillEditorDialog.tsx`, `SkillImportDialog.tsx`, `AddSkillDialog.tsx`, `skillsTable.logic.ts`
 - Test: `apps/web/src/components/settings/skills/skillsTable.logic.test.ts`
 - Modify (hooks): `apps/web/src/components/settings/settingsSearch.ts` (`SettingsPath` union, `SETTINGS_SECTION_LABELS` `msg("Skills & tools")`, add `"/settings/skills"` to the `Agents` nav group after `"/settings/providers"`), `apps/web/src/components/settings/SettingsSidebarNav.tsx` (`SETTINGS_SECTION_ICONS["/settings/skills"] = SparklesIcon` or another lucide icon), `apps/web/src/routes/_chat.settings.tsx` (`singleEnvironment` includes `/settings/skills`).
 
 **Interfaces:**
+
 - Consumes: RPC table from Task 8. Pattern: `packages/client-runtime/src/state/peerLinks.ts` (`createEnvironmentRpcQueryAtomFamily`, `createEnvironmentRpcCommand`) and its web wiring `apps/web/src/state/peerLinks.ts`.
 - Produces:
   - `createSkillsEnvironmentAtoms(runtime)` returning `{ list, read, importScan, save, rename, setAgents, remove, restore, release, importApply, addZip, addGithub, reconcile, refresh(registry, environmentId) }`; every command refreshes `list` on success.
   - `skillsTable.logic.ts`: `toSkillRows(view: SkillsListResult): SkillRow[]` where `SkillRow = { name; description; problem?: "frontmatter"; agents: Record<SkillAgentKind, { state: SkillLinkState; enabled: boolean; toggleable: boolean }>; worst: SkillLinkState }`; `toggleable` is false for `occupied`, `unsupported`, `fanout-disabled`. `worst` ranks `occupied > broken > unsupported > missing > off > copied > linked`.
 
 UI (stage 1 shows only the **Skills** tab; MCP and Plugins tabs come in later stages):
+
 - Header: environment picker comes from `singleEnvironment`; buttons **Import…**, **Add** (menu: New skill, Upload zip, From GitHub), **Re-link** (`reconcile`). If `fanoutEnabled === false`, a banner: "Skill links are off on this server (dev mode). Set T3CODE_SKILLS_FANOUT=1 to enable."
 - Table: one row per skill; columns name + description, then one column per agent with a toggle and a state chip (`linked`, `copy`, `off`, `occupied`, `broken`, `shared`). Row menu: Edit, Rename, Release, Delete. A **Trash** section lists trashed skills with Restore.
 - Editor dialog edits `SKILL.md` text (plain `<textarea>`-style editor primitive from `components/ui`), shows the frontmatter problem inline, saves via `save`.

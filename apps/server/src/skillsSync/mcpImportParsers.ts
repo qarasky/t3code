@@ -100,7 +100,12 @@ function parseMcpServersObject(document: unknown, urlKeys: ReadonlyArray<string>
     if (url !== undefined || entry.type === "http") {
       return http(name, { url, headers: entry.headers, enabled: !entry.disabled });
     }
-    return stdio(name, { command: entry.command, args: entry.args, env: entry.env, enabled: !entry.disabled });
+    return stdio(name, {
+      command: entry.command,
+      args: entry.args,
+      env: entry.env,
+      enabled: !entry.disabled,
+    });
   });
 }
 
@@ -203,7 +208,9 @@ function tomlKeyPattern(name: string): string {
 
 /** Codex `config.toml` without `[mcp_servers.<name>]` and its sub-tables; other text untouched. */
 export function removeCodexMcpServer(toml: string, name: string): string {
-  const header = new RegExp(`^\\s*\\[\\s*mcp_servers\\s*\\.\\s*${tomlKeyPattern(name)}\\s*(\\.|\\])`);
+  const header = new RegExp(
+    `^\\s*\\[\\s*mcp_servers\\s*\\.\\s*${tomlKeyPattern(name)}\\s*(\\.|\\])`,
+  );
   const anyHeader = /^\s*\[/;
   const lines = toml.split("\n");
   const kept: Array<string> = [];

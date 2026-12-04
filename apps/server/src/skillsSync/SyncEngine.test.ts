@@ -64,8 +64,10 @@ const endpoint = (machine: Machine): SyncEndpoint<SkillsState.SkillsStateError> 
   };
 };
 
-const on = <A, E>(machine: Machine, effect: Effect.Effect<A, E, SkillStore.SkillStore | SyncEngine.SyncEngine>) =>
-  effect.pipe(Effect.provide(machine));
+const on = <A, E>(
+  machine: Machine,
+  effect: Effect.Effect<A, E, SkillStore.SkillStore | SyncEngine.SyncEngine>,
+) => effect.pipe(Effect.provide(machine));
 
 it("rejects skill file paths that climb out", () => {
   for (const good of ["SKILL.md", "a/b.md", "x.y"]) assert.isTrue(isSafeSkillFilePath(good), good);

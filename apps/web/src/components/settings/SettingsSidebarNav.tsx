@@ -12,6 +12,7 @@ import {
   FlaskConicalIcon,
   BotIcon,
   createLucideIcon,
+  BlocksIcon, // fork: skills-sync
   CalendarClockIcon,
   FileDiffIcon,
   FolderTreeIcon,
@@ -108,6 +109,7 @@ const SETTINGS_SECTION_ICONS: Readonly<
   "/settings/browser": GlobeIcon,
   "/settings/devices": SmartphoneIcon,
   "/settings/scheduled-tasks": CalendarClockIcon,
+  "/settings/skills": BlocksIcon, // fork: skills-sync
   "/settings/source-control": GitBranchIcon,
   "/settings/worktrees": FolderTreeIcon,
   "/settings/connections": ServerIcon,

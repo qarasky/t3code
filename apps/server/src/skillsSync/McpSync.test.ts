@@ -91,41 +91,43 @@ const plane = (key: string): McpServerConfig => ({
 });
 
 it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("MCP sync", (it) => {
-  it.effect("syncs servers with their keys between servers, and without keys through a client", () =>
-    Effect.gen(function* () {
-      const fileSystem = yield* FileSystem.FileSystem;
-      const root = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-mcp-sync-" });
-      const a = yield* makeMachine(root, "env-a");
-      const b = yield* makeMachine(root, "env-b");
-      const c = yield* makeMachine(root, "env-c");
+  it.effect(
+    "syncs servers with their keys between servers, and without keys through a client",
+    () =>
+      Effect.gen(function* () {
+        const fileSystem = yield* FileSystem.FileSystem;
+        const root = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-mcp-sync-" });
+        const a = yield* makeMachine(root, "env-a");
+        const b = yield* makeMachine(root, "env-b");
+        const c = yield* makeMachine(root, "env-c");
 
-      yield* settingsOf(a).updateSettings({ mcpServers: { plane: plane("k1") } });
-      yield* syncRound(endpoint(a, true), endpoint(b, true));
-      assert.deepStrictEqual(envOf(yield* serverOf(b, "plane")), {
-        PLANE_API_KEY: "k1",
-        PLANE_BASE_URL: "https://plane.example",
-      });
+        yield* settingsOf(a).updateSettings({ mcpServers: { plane: plane("k1") } });
+        yield* syncRound(endpoint(a, true), endpoint(b, true));
+        assert.deepStrictEqual(envOf(yield* serverOf(b, "plane")), {
+          PLANE_API_KEY: "k1",
+          PLANE_BASE_URL: "https://plane.example",
+        });
 
-      // A client carries the server but never its key.
-      yield* syncRound(endpoint(a, false), endpoint(c, false));
-      assert.deepStrictEqual(envOf(yield* serverOf(c, "plane")), {
-        PLANE_API_KEY: "",
-        PLANE_BASE_URL: "https://plane.example",
-      });
-      // And C, missing the key, does not take it away from A.
-      yield* syncRound(endpoint(c, true), endpoint(a, true));
-      assert.strictEqual(envOf(yield* serverOf(a, "plane")).PLANE_API_KEY, "k1");
+        // A client carries the server but never its key.
+        yield* syncRound(endpoint(a, false), endpoint(c, false));
+        assert.deepStrictEqual(envOf(yield* serverOf(c, "plane")), {
+          PLANE_API_KEY: "",
+          PLANE_BASE_URL: "https://plane.example",
+        });
+        // And C, missing the key, does not take it away from A.
+        yield* syncRound(endpoint(c, true), endpoint(a, true));
+        assert.strictEqual(envOf(yield* serverOf(a, "plane")).PLANE_API_KEY, "k1");
 
-      // A new key and then a removal reach B.
-      yield* settingsOf(a).updateSettings({ mcpServers: { plane: plane("k2") } });
-      yield* syncRound(endpoint(b, true), endpoint(a, true));
-      assert.strictEqual(envOf(yield* serverOf(b, "plane")).PLANE_API_KEY, "k2");
-      yield* settingsOf(a).updateSettings({ mcpServers: { plane: null } });
-      yield* syncRound(endpoint(a, true), endpoint(b, true));
-      assert.isUndefined(yield* serverOf(b, "plane"));
-      const idle = yield* syncRound(endpoint(a, true), endpoint(b, true));
-      assert.deepStrictEqual([idle.pulled, idle.pushed, idle.conflicts], [0, 0, 0]);
-    }),
+        // A new key and then a removal reach B.
+        yield* settingsOf(a).updateSettings({ mcpServers: { plane: plane("k2") } });
+        yield* syncRound(endpoint(b, true), endpoint(a, true));
+        assert.strictEqual(envOf(yield* serverOf(b, "plane")).PLANE_API_KEY, "k2");
+        yield* settingsOf(a).updateSettings({ mcpServers: { plane: null } });
+        yield* syncRound(endpoint(a, true), endpoint(b, true));
+        assert.isUndefined(yield* serverOf(b, "plane"));
+        const idle = yield* syncRound(endpoint(a, true), endpoint(b, true));
+        assert.deepStrictEqual([idle.pulled, idle.pushed, idle.conflicts], [0, 0, 0]);
+      }),
   );
 
   it.effect("imports agents' MCP servers and removes them from the agent after a backup", () =>

@@ -78,11 +78,13 @@ const decodeJson = Schema.decodeUnknownOption(UnknownJson);
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
-export const pluginId = (agent: PluginAgentKind, key: string) => `${PREFIX}${agent}:${key}`;
+const pluginId = (agent: PluginAgentKind, key: string) => `${PREFIX}${agent}:${key}`;
 
 export function parsePluginId(
   id: string,
-): { readonly agent: PluginAgentKind; readonly plugin: string; readonly marketplace: string } | undefined {
+):
+  | { readonly agent: PluginAgentKind; readonly plugin: string; readonly marketplace: string }
+  | undefined {
   const match = /^plugin:(claude|codex):([^@]+)@(.+)$/.exec(id);
   if (!match) return undefined;
   const [, agent, plugin, marketplace] = match;
@@ -91,7 +93,7 @@ export function parsePluginId(
 }
 
 /** What `claude plugin marketplace add` takes for a known marketplace's source. */
-export function claudeMarketplaceSource(source: unknown): string {
+function claudeMarketplaceSource(source: unknown): string {
   if (!isRecord(source)) return "";
   for (const key of ["repo", "url", "path"]) {
     const value = source[key];
@@ -100,7 +102,7 @@ export function claudeMarketplaceSource(source: unknown): string {
   return "";
 }
 
-export function pluginItemHash(enabled: boolean, exposeSkills: boolean): string {
+function pluginItemHash(enabled: boolean, exposeSkills: boolean): string {
   return NodeCrypto.createHash("sha256").update(`${enabled}|${exposeSkills}`).digest("hex");
 }
 
@@ -134,7 +136,10 @@ export class PluginManager extends Context.Service<
       readonly marketplaceSource: string;
     }) => Effect.Effect<PluginsListResult, PluginError>;
     readonly remove: (id: string) => Effect.Effect<PluginsListResult, PluginError>;
-    readonly setEnabled: (id: string, enabled: boolean) => Effect.Effect<PluginsListResult, PluginError>;
+    readonly setEnabled: (
+      id: string,
+      enabled: boolean,
+    ) => Effect.Effect<PluginsListResult, PluginError>;
     readonly setExposeSkills: (
       id: string,
       exposeSkills: boolean,
@@ -153,7 +158,8 @@ const makeRegistryReader = Effect.fn("PluginManager.registryReader")(function* (
   const path = yield* Path.Path;
   const home = yield* HostProcess.HomeDirectory;
   const env = yield* HostProcess.Environment;
-  const claudeDir = options.claudeDir ?? (env.CLAUDE_CONFIG_DIR?.trim() || path.join(home, ".claude"));
+  const claudeDir =
+    options.claudeDir ?? (env.CLAUDE_CONFIG_DIR?.trim() || path.join(home, ".claude"));
   const codexHome = options.codexHome ?? (env.CODEX_HOME?.trim() || path.join(home, ".codex"));
   const codexConfig = path.join(codexHome, "config.toml");
 
@@ -174,7 +180,8 @@ const makeRegistryReader = Effect.fn("PluginManager.registryReader")(function* (
     const known = yield* readJson(path.join(claudeDir, "plugins", "known_marketplaces.json"));
     const enabledPlugins =
       isRecord(settings) && isRecord(settings.enabledPlugins) ? settings.enabledPlugins : {};
-    const pluginsRecord = isRecord(installed) && isRecord(installed.plugins) ? installed.plugins : {};
+    const pluginsRecord =
+      isRecord(installed) && isRecord(installed.plugins) ? installed.plugins : {};
     const plugins: Array<InstalledPlugin> = [];
     for (const [key, entries] of Object.entries(pluginsRecord)) {
       const [plugin, marketplace] = key.split("@");
@@ -228,7 +235,8 @@ const makeRegistryReader = Effect.fn("PluginManager.registryReader")(function* (
     const marketplaces: Record<string, string> = {};
     if (isRecord(document.marketplaces)) {
       for (const [name, entry] of Object.entries(document.marketplaces)) {
-        marketplaces[name] = isRecord(entry) && typeof entry.source === "string" ? entry.source : "";
+        marketplaces[name] =
+          isRecord(entry) && typeof entry.source === "string" ? entry.source : "";
       }
     }
     const registry: Registry = { plugins, marketplaces };
@@ -255,7 +263,7 @@ const makeRegistryReader = Effect.fn("PluginManager.registryReader")(function* (
 /** Claude plugins' skills, linked into the agents that are not Claude. */
 const OTHER_AGENTS: ReadonlyArray<SkillAgentKind> = ["codex", "opencode", "antigravity"];
 
-export const pluginSkillsRoot = (path: Path.Path, stateDir: string) =>
+const pluginSkillsRoot = (path: Path.Path, stateDir: string) =>
   path.join(stateDir, "plugin-skills");
 
 /**
@@ -279,7 +287,8 @@ export const layerExtraSkillsWith = (options: PluginManagerOptions) =>
         const claude = yield* registry.read("claude");
         const wanted = new Map<string, string>();
         for (const plugin of claude?.plugins ?? []) {
-          if (!plugin.enabled || exposed[pluginId("claude", plugin.key)]?.exposeSkills !== true) continue;
+          if (!plugin.enabled || exposed[pluginId("claude", plugin.key)]?.exposeSkills !== true)
+            continue;
           for (const skill of yield* registry.skillsOf(plugin)) {
             if (!wanted.has(skill) && plugin.installPath !== null) {
               wanted.set(skill, path.join(plugin.installPath, "skills"));
@@ -287,7 +296,9 @@ export const layerExtraSkillsWith = (options: PluginManagerOptions) =>
           }
         }
         yield* fileSystem.makeDirectory(root, { recursive: true }).pipe(Effect.ignore);
-        for (const name of yield* fileSystem.readDirectory(root).pipe(Effect.orElseSucceed(() => []))) {
+        for (const name of yield* fileSystem
+          .readDirectory(root)
+          .pipe(Effect.orElseSucceed(() => []))) {
           const entry = path.join(root, name);
           const target = yield* fileSystem.realPath(entry).pipe(Effect.option);
           const want = wanted.get(name);
@@ -298,7 +309,8 @@ export const layerExtraSkillsWith = (options: PluginManagerOptions) =>
                   Effect.map((real) => target._tag === "Some" && real === target.value),
                   Effect.orElseSucceed(() => false),
                 );
-          if (!current) yield* fileSystem.remove(entry, { recursive: true, force: true }).pipe(Effect.ignore);
+          if (!current)
+            yield* fileSystem.remove(entry, { recursive: true, force: true }).pipe(Effect.ignore);
         }
         const skills: Array<SkillFanout.DesiredSkill> = [];
         for (const [name, skillsDir] of wanted) {
@@ -324,7 +336,10 @@ export const layerExtraSkillsWith = (options: PluginManagerOptions) =>
           });
         }
         return skills;
-      }).pipe(Effect.provide(services), Effect.orElseSucceed(() => []));
+      }).pipe(
+        Effect.provide(services),
+        Effect.orElseSucceed(() => []),
+      );
     }),
   );
 export const layerExtraSkills = layerExtraSkillsWith({});
@@ -506,11 +521,13 @@ const makeWith = Effect.fn("PluginManager.make")(function* (options: PluginManag
 
   const reconcileQuietly = fanout.reconcile.pipe(Effect.ignore);
   const local = <A>(effect: Effect.Effect<A, PluginError>) =>
-    lock.withPermits(1)(effect).pipe(
-      Effect.andThen(PubSub.publish(changed, undefined)),
-      Effect.andThen(reconcileQuietly),
-      Effect.andThen(list),
-    );
+    lock
+      .withPermits(1)(effect)
+      .pipe(
+        Effect.andThen(PubSub.publish(changed, undefined)),
+        Effect.andThen(reconcileQuietly),
+        Effect.andThen(list),
+      );
 
   const install = Effect.fn("PluginManager.install")(function* (input: {
     readonly agent: PluginAgentKind;
@@ -523,7 +540,10 @@ const makeWith = Effect.fn("PluginManager.make")(function* (options: PluginManag
   const remove = Effect.fn("PluginManager.remove")(function* (id: string) {
     return yield* local(uninstall(id));
   });
-  const setEnabled = Effect.fn("PluginManager.setEnabled")(function* (id: string, enabled: boolean) {
+  const setEnabled = Effect.fn("PluginManager.setEnabled")(function* (
+    id: string,
+    enabled: boolean,
+  ) {
     const parsed = parsePluginId(id);
     if (parsed === undefined) return yield* fail("enable", "invalid")();
     return yield* local(

@@ -32,6 +32,7 @@ export type SettingsPath =
   | "/settings/browser"
   | "/settings/devices"
   | "/settings/scheduled-tasks"
+  | "/settings/skills" // fork: skills-sync
   | "/settings/source-control"
   | "/settings/worktrees"
   | "/settings/connections"
@@ -110,6 +111,7 @@ export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string>> = {
   "/settings/browser": msg("Browser"),
   "/settings/devices": msg("Devices"),
   "/settings/scheduled-tasks": msg("Scheduled tasks"),
+  "/settings/skills": msg("Skills & tools"), // fork: skills-sync
   "/settings/source-control": msg("Source control & issues"),
   "/settings/worktrees": msg("Worktrees"),
   "/settings/connections": msg("Environments"),
@@ -154,6 +156,7 @@ const ALL_SETTINGS_NAV_GROUPS: ReadonlyArray<SettingsNavGroup> = [
     heading: msg("Agents"),
     paths: [
       "/settings/providers",
+      "/settings/skills", // fork: skills-sync
       "/settings/threads",
       "/settings/browser",
       "/settings/devices",
@@ -1156,6 +1159,34 @@ export const SETTINGS_SEARCH_ITEMS = [
     title: msg("Scheduled tasks"),
     to: "/settings/scheduled-tasks",
   },
+  // fork: skills-sync
+  {
+    id: "managed-skills",
+    title: msg("Skills"),
+    to: "/settings/skills",
+    searchTerms: [msg("skill import zip github claude codex opencode antigravity link agents")],
+  },
+  {
+    id: "mcp-servers",
+    title: msg("MCP servers"),
+    to: "/settings/skills",
+    targetId: "mcp-servers",
+    searchTerms: [msg("mcp server tools import claude codex opencode antigravity keys")],
+  },
+  {
+    id: "agent-plugins",
+    title: msg("Plugins"),
+    to: "/settings/skills",
+    targetId: "agent-plugins",
+    searchTerms: [msg("plugin marketplace install claude codex enable disable")],
+  },
+  {
+    id: "skills-sync",
+    title: msg("Sync between machines"),
+    to: "/settings/skills",
+    targetId: "skills-sync",
+    searchTerms: [msg("sync machines environments linked conflicts courier")],
+  },
   {
     id: "agent-browser-access",
     title: msg("Agent browser access"),
@@ -1588,6 +1619,7 @@ const SETTINGS_CATEGORY_SCOPES: Readonly<Record<SettingsPath, SettingsSearchScop
   "/settings/access": "connections",
   "/settings/secrets": null,
   "/settings/scheduled-tasks": null,
+  "/settings/skills": null, // fork: skills-sync
   "/settings/maintenance": null,
   "/settings/labs": null,
   "/settings/about": null,

@@ -121,15 +121,13 @@ const make = Effect.gen(function* () {
       opencode: parseOpencodeMcp,
       antigravity: parseAntigravityMcp,
     }[source.agent];
-    return parse(document.value).map(
-      (server): FoundServer => ({
-        ...server,
-        id: `${source.agent}:${server.sourceName}`,
-        agent: source.agent,
-        source,
-        name: t3McpServerName(server.sourceName),
-      }),
-    );
+    return parse(document.value).map((server): FoundServer => ({
+      ...server,
+      id: `${source.agent}:${server.sourceName}`,
+      agent: source.agent,
+      source,
+      name: t3McpServerName(server.sourceName),
+    }));
   });
 
   const findAll = Effect.gen(function* () {
@@ -154,19 +152,17 @@ const make = Effect.gen(function* () {
 
   const scan = Effect.gen(function* () {
     const servers = yield* currentServers;
-    return (yield* findAll).map(
-      (server): McpImportCandidate => ({
-        id: server.id,
-        agent: server.agent,
-        sourcePath: server.source.path,
-        sourceName: server.sourceName,
-        name: server.name,
-        config: server.config === null ? null : portableMcpConfig(server.config),
-        existing: existingOf(servers, server),
-        problem:
-          server.problem ?? (isMcpServerName(server.name) ? null : "This name is reserved in T3."),
-      }),
-    );
+    return (yield* findAll).map((server): McpImportCandidate => ({
+      id: server.id,
+      agent: server.agent,
+      sourcePath: server.source.path,
+      sourceName: server.sourceName,
+      name: server.name,
+      config: server.config === null ? null : portableMcpConfig(server.config),
+      existing: existingOf(servers, server),
+      problem:
+        server.problem ?? (isMcpServerName(server.name) ? null : "This name is reserved in T3."),
+    }));
   }).pipe(Effect.withSpan("McpImport.scan"));
 
   /** Copies `file` next to itself once per apply, then rewrites it without the servers. */

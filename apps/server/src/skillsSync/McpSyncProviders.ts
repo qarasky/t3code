@@ -22,11 +22,13 @@ const isMcpServerName = Schema.is(McpServerName);
 const encodeConfigJson = Schema.encodeSync(Schema.fromJsonString(McpServerConfig));
 
 const blank = (variable: McpServerVariable): McpServerVariable =>
-  variable.sensitive ? { name: variable.name, value: "", sensitive: true } : {
-    name: variable.name,
-    value: variable.value,
-    sensitive: false,
-  };
+  variable.sensitive
+    ? { name: variable.name, value: "", sensitive: true }
+    : {
+        name: variable.name,
+        value: variable.value,
+        sensitive: false,
+      };
 
 /** The server as it travels and is compared: no secret values, no local bookkeeping. */
 export function portableMcpConfig(config: McpServerConfig): McpServerConfig {
@@ -91,7 +93,9 @@ function keepLocalSecrets(config: McpServerConfig): McpServerConfig {
 }
 
 export function mcpItemHash(config: McpServerConfig): string {
-  return NodeCrypto.createHash("sha256").update(encodeConfigJson(portableMcpConfig(config))).digest("hex");
+  return NodeCrypto.createHash("sha256")
+    .update(encodeConfigJson(portableMcpConfig(config)))
+    .digest("hex");
 }
 
 interface SecretSite {
@@ -199,8 +203,11 @@ export const makeMcpSyncProviders = Effect.gen(function* () {
     read: (id) =>
       servers.pipe(
         Effect.map((option): SyncPayload | undefined => {
-          const config = option._tag === "Some" ? option.value[id.slice(MCP_PREFIX.length)] : undefined;
-          return config === undefined ? undefined : { kind: "mcp", config: portableMcpConfig(config) };
+          const config =
+            option._tag === "Some" ? option.value[id.slice(MCP_PREFIX.length)] : undefined;
+          return config === undefined
+            ? undefined
+            : { kind: "mcp", config: portableMcpConfig(config) };
         }),
       ),
     write: (id, payload) => {
@@ -268,7 +275,8 @@ export const makeMcpSyncProviders = Effect.gen(function* () {
             config === undefined
               ? undefined
               : secretSites(site.server, config).find(
-                  (candidate) => candidate.kind === site.kind && candidate.variable === site.variable,
+                  (candidate) =>
+                    candidate.kind === site.kind && candidate.variable === site.variable,
                 );
           return found === undefined ? undefined : { kind: "secret", value: found.value };
         }),

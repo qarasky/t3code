@@ -13,7 +13,12 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 
-import { SKILL_MAX_BYTES, SKILL_MAX_FILES, isManagedSkillName, listSkillFiles } from "./skillFiles.ts";
+import {
+  SKILL_MAX_BYTES,
+  SKILL_MAX_FILES,
+  isManagedSkillName,
+  listSkillFiles,
+} from "./skillFiles.ts";
 import * as SkillFanout from "./SkillFanout.ts";
 import * as SkillStore from "./SkillStore.ts";
 import { SyncWriteError, type SyncItemProvider } from "./SyncEngine.ts";
@@ -29,7 +34,7 @@ function machinesKey(machines: SyncMachinesTarget): string {
 }
 
 /** What a skill is across machines: its files and where it goes. */
-export function skillItemHash(skill: StoredSkill): string {
+function skillItemHash(skill: StoredSkill): string {
   return NodeCrypto.createHash("sha256")
     .update(`${skill.contentHash}\n${agentsKey(skill.agents)}\n${machinesKey(skill.machines)}`)
     .digest("hex");
@@ -84,7 +89,10 @@ export const makeSkillSyncProvider = Effect.gen(function* () {
         machines: skill.machines,
       };
       return payload;
-    }).pipe(Effect.provide(services), Effect.orElseSucceed(() => undefined));
+    }).pipe(
+      Effect.provide(services),
+      Effect.orElseSucceed(() => undefined),
+    );
   });
 
   const write = Effect.fn("SkillSyncProvider.write")(function* (
@@ -120,17 +128,21 @@ export const makeSkillSyncProvider = Effect.gen(function* () {
       });
     }).pipe(
       Effect.mapError((cause) => (cause._tag === "SyncWriteError" ? cause : writeError(cause))),
-      Effect.ensuring(fileSystem.remove(staging, { recursive: true, force: true }).pipe(Effect.ignore)),
+      Effect.ensuring(
+        fileSystem.remove(staging, { recursive: true, force: true }).pipe(Effect.ignore),
+      ),
     );
   });
 
   const remove = Effect.fn("SkillSyncProvider.remove")(function* (id: string) {
     const name = nameOf(id);
     if (name === undefined) return yield* writeError();
-    yield* store.trash(name).pipe(
-      Effect.catchTags({ SkillNotFoundError: () => Effect.void }),
-      Effect.mapError(writeError),
-    );
+    yield* store
+      .trash(name)
+      .pipe(
+        Effect.catchTags({ SkillNotFoundError: () => Effect.void }),
+        Effect.mapError(writeError),
+      );
   });
 
   const provider: SyncItemProvider = {

@@ -55,7 +55,7 @@ const samePath = (path: Path.Path, left: string, right: string) =>
   path.resolve(left) === path.resolve(right);
 
 /** Reads `<dir>/.t3-managed`; undefined when absent or not ours. */
-export const readManagedMarker = Effect.fn("skillLinks.readMarker")(function* (dir: string) {
+const readManagedMarker = Effect.fn("skillLinks.readMarker")(function* (dir: string) {
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const contents = yield* fileSystem

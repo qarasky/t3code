@@ -85,8 +85,8 @@ export const listSkillFiles = Effect.fn("skillFiles.list")(function* (dir: strin
   const path = yield* Path.Path;
   const files: Array<{ readonly relative: string; readonly size: number }> = [];
   let bytes = 0;
-  const walk = (relative: string): Effect.Effect<void, SkillReadError | SkillTooLargeError> =>
-    Effect.gen(function* () {
+  const walk: (relative: string) => Effect.Effect<void, SkillReadError | SkillTooLargeError> =
+    Effect.fn("skillFiles.walk")(function* (relative: string) {
       const entries = yield* fileSystem
         .readDirectoryEntries(path.join(dir, relative))
         .pipe(Effect.mapError((cause) => new SkillReadError({ path: dir, cause })));

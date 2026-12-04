@@ -36,7 +36,7 @@ import * as SkillsState from "./SkillsState.ts";
 import * as SyncEngine from "./SyncEngine.ts";
 
 /** Server-to-server sync, on the linked peer: `POST <peer>/api/fork/skills-sync/<op>`. */
-export const SKILLS_SYNC_ROUTE_PREFIX = "/api/fork/skills-sync";
+const SKILLS_SYNC_ROUTE_PREFIX = "/api/fork/skills-sync";
 /** A skill is at most 20 MB of files, about 27 MB as base64; a batch stays under 24 MB. */
 const SYNC_MAX_BODY_BYTES = 64 * 1024 * 1024;
 const ROUND_TIMEOUT = Duration.minutes(5);
@@ -62,7 +62,7 @@ export class SkillsSyncPeers extends Context.Service<
 >()("t3/skillsSync/SkillsSyncPeers") {}
 
 /** This machine's engine as one side of a round; peers may carry secrets. */
-export const engineEndpoint = (
+const engineEndpoint = (
   engine: SyncEngine.SyncEngine["Service"],
   options: { readonly secrets: boolean },
 ): SyncEndpoint<SkillsState.SkillsStateError> => ({
@@ -192,7 +192,9 @@ const loop = Effect.gen(function* () {
   const syncQuietly = peers.syncNow.pipe(
     Effect.asVoid,
     Effect.catch((error) =>
-      Effect.logWarning("skills sync: round failed").pipe(Effect.annotateLogs({ error: error._tag })),
+      Effect.logWarning("skills sync: round failed").pipe(
+        Effect.annotateLogs({ error: error._tag }),
+      ),
     ),
   );
   yield* Stream.mergeAll([manager.changes, plugins.changes, engine.applied], {
@@ -243,16 +245,15 @@ const route = (
       if (!caller.value.peerLink || caller.value.access !== "full-access") return deny(403);
       if (Number(request.headers["content-length"] ?? "0") > SYNC_MAX_BODY_BYTES) return deny(413);
       const body = yield* request.json.pipe(
-        Effect.provideService(
-          HttpIncomingMessage.MaxBodySize,
-          ByteSize.bytes(SYNC_MAX_BODY_BYTES),
-        ),
+        Effect.provideService(HttpIncomingMessage.MaxBodySize, ByteSize.bytes(SYNC_MAX_BODY_BYTES)),
         Effect.option,
       );
       if (body._tag === "None") return deny(400);
       const options = { secrets: true };
-      const fetchInput = op === "fetch" ? yield* decodeFetch(body.value).pipe(Effect.option) : undefined;
-      const applyInput = op === "apply" ? yield* decodeApply(body.value).pipe(Effect.option) : undefined;
+      const fetchInput =
+        op === "fetch" ? yield* decodeFetch(body.value).pipe(Effect.option) : undefined;
+      const applyInput =
+        op === "apply" ? yield* decodeApply(body.value).pipe(Effect.option) : undefined;
       if (fetchInput?._tag === "None" || applyInput?._tag === "None") return deny(400);
       const work: Effect.Effect<unknown, SkillsState.SkillsStateError> =
         fetchInput !== undefined

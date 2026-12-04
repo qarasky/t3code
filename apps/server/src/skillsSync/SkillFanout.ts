@@ -61,7 +61,7 @@ export class SkillFanout extends Context.Service<
   }
 >()("t3/skillsSync/SkillFanout") {}
 
-export const machineWanted = (machines: SyncMachinesTarget, environmentId: string) =>
+const machineWanted = (machines: SyncMachinesTarget, environmentId: string) =>
   machines.mode === "all"
     ? true
     : machines.mode === "only"

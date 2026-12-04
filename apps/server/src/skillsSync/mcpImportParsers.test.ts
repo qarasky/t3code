@@ -13,7 +13,12 @@ import {
 it("reads Claude and Antigravity mcpServers", () => {
   const [stdio, remote, sse] = parseClaudeMcp({
     mcpServers: {
-      plane: { type: "stdio", command: "uvx", args: ["plane"], env: { PLANE_API_KEY: "k", URL: "u" } },
+      plane: {
+        type: "stdio",
+        command: "uvx",
+        args: ["plane"],
+        env: { PLANE_API_KEY: "k", URL: "u" },
+      },
       web: { type: "http", url: "https://x.dev/mcp", headers: { Authorization: "Bearer t" } },
       old: { type: "sse", url: "https://x.dev/sse" },
     },

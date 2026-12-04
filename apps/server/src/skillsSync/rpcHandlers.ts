@@ -23,8 +23,9 @@ const makeHandlers = (
   const op = SkillsManager.toOperationError;
   return {
     [SKILLS_WS_METHODS.skillsList]: (_input: {}) => manager.list,
-    [SKILLS_WS_METHODS.skillsRead]: (input: { readonly name: Parameters<typeof manager.read>[0] }) =>
-      manager.read(input.name),
+    [SKILLS_WS_METHODS.skillsRead]: (input: {
+      readonly name: Parameters<typeof manager.read>[0];
+    }) => manager.read(input.name),
     [SKILLS_WS_METHODS.skillsSave]: manager.save,
     [SKILLS_WS_METHODS.skillsRename]: manager.rename,
     [SKILLS_WS_METHODS.skillsSetAgents]: manager.setAgents,
@@ -66,10 +67,9 @@ const makeHandlers = (
       readonly id: string;
       readonly keep: "local" | "remote";
     }) =>
-      engine.resolveConflict(input.id, input.keep).pipe(
-        Effect.andThen(peers.status),
-        Effect.mapError(op("syncResolveConflict")),
-      ),
+      engine
+        .resolveConflict(input.id, input.keep)
+        .pipe(Effect.andThen(peers.status), Effect.mapError(op("syncResolveConflict"))),
     [SKILLS_WS_METHODS.skillsMcpImportScan]: (_input: {}) =>
       mcpImport.scan.pipe(
         Effect.map((candidates) => ({ candidates })),
@@ -92,7 +92,8 @@ const makeHandlers = (
     [SKILLS_WS_METHODS.skillsPluginsSetEnabled]: (input: {
       readonly id: string;
       readonly enabled: boolean;
-    }) => plugins.setEnabled(input.id, input.enabled).pipe(Effect.mapError(op("pluginsSetEnabled"))),
+    }) =>
+      plugins.setEnabled(input.id, input.enabled).pipe(Effect.mapError(op("pluginsSetEnabled"))),
     [SKILLS_WS_METHODS.skillsPluginsSetExposeSkills]: (input: {
       readonly id: string;
       readonly exposeSkills: boolean;

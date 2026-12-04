@@ -39,7 +39,7 @@ export function bumpVersion(version: SyncVersion, environmentId: string): SyncVe
 }
 
 /** Entries in `remote` that `local` should take or look at: newer there, or concurrent and different. */
-export function entriesToPull(
+function entriesToPull(
   local: ReadonlyArray<SyncManifestEntry>,
   remote: ReadonlyArray<SyncManifestEntry>,
 ): ReadonlyArray<SyncManifestEntry> {
@@ -92,7 +92,10 @@ function payloadSize(entry: SyncApplyEntry): number {
   if (payload === undefined) return 256;
   switch (payload.kind) {
     case "skill":
-      return payload.files.reduce((sum, file) => sum + file.contentBase64.length + file.path.length, 256);
+      return payload.files.reduce(
+        (sum, file) => sum + file.contentBase64.length + file.path.length,
+        256,
+      );
     case "secret":
       return payload.value.length + 256;
     default:
@@ -102,7 +105,8 @@ function payloadSize(entry: SyncApplyEntry): number {
 
 function chunk<A>(items: ReadonlyArray<A>, size: number): ReadonlyArray<ReadonlyArray<A>> {
   const chunks: Array<ReadonlyArray<A>> = [];
-  for (let index = 0; index < items.length; index += size) chunks.push(items.slice(index, index + size));
+  for (let index = 0; index < items.length; index += size)
+    chunks.push(items.slice(index, index + size));
   return chunks;
 }
 
@@ -161,8 +165,8 @@ export const syncRound = Effect.fn("skillsSync.round")(function* <E1, E2>(
     remote,
     theirs.environmentId,
     local,
-    entriesToPull(before.entries, theirs.entries)
-      .toSorted(bySyncItemRank)
+    [...entriesToPull(before.entries, theirs.entries)]
+      .sort(bySyncItemRank)
       .map((entry) => entry.id),
   );
   const mine = yield* local.manifest;
@@ -170,9 +174,7 @@ export const syncRound = Effect.fn("skillsSync.round")(function* <E1, E2>(
     local,
     mine.environmentId,
     remote,
-    entriesToPull(theirs.entries, mine.entries)
-      .toSorted(bySyncItemRank)
-      .map((entry) => entry.id),
+    [...entriesToPull(theirs.entries, mine.entries)].sort(bySyncItemRank).map((entry) => entry.id),
   );
   const result: SyncRoundResult = {
     pulled: pull.applied,

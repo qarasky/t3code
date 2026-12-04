@@ -43,7 +43,9 @@ const fakeClaude = (claudeDir: string, calls: Array<string>) =>
       const key = rest[0]!;
       const [plugin, marketplace] = key.split("@");
       const installPath = path.join(pluginsDir, "cache", marketplace!, plugin!, "1.0.0");
-      yield* fileSystem.makeDirectory(path.join(installPath, "skills", "helper"), { recursive: true });
+      yield* fileSystem.makeDirectory(path.join(installPath, "skills", "helper"), {
+        recursive: true,
+      });
       yield* fileSystem.writeFileString(
         path.join(installPath, "skills", "helper", "SKILL.md"),
         "---\nname: helper\ndescription: d\n---\n",
@@ -150,7 +152,10 @@ it("parses plugin ids and edits Codex plugin tables", () => {
     PluginManager.setCodexPluginEnabled(toml, "a@m", false),
     '[plugins."a@m"]\nenabled = false\n\n[tui]\nx = 1\n',
   );
-  assert.include(PluginManager.setCodexPluginEnabled(toml, "b@m", true), '[plugins."b@m"]\nenabled = true');
+  assert.include(
+    PluginManager.setCodexPluginEnabled(toml, "b@m", true),
+    '[plugins."b@m"]\nenabled = true',
+  );
 });
 
 it.layer(NodeServices.layer)("PluginManager", (it) => {

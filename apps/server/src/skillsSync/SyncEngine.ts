@@ -214,7 +214,10 @@ const make = Effect.gen(function* () {
   });
 
   /** Hash of the item as it now is here, after a write. */
-  const localHash = Effect.fn("SyncEngine.localHash")(function* (provider: SyncItemProvider, id: string) {
+  const localHash = Effect.fn("SyncEngine.localHash")(function* (
+    provider: SyncItemProvider,
+    id: string,
+  ) {
     const items = yield* provider.list;
     return items?.find((item) => item.id === id)?.contentHash;
   });
@@ -238,7 +241,12 @@ const make = Effect.gen(function* () {
     return yield* lock.withPermits(1)(
       Effect.gen(function* () {
         yield* refreshUnlocked;
-        const result = { applied: [] as Array<string>, conflicts: [] as Array<string>, needPayload: [] as Array<string>, failed: [] as Array<string> };
+        const result = {
+          applied: [] as Array<string>,
+          conflicts: [] as Array<string>,
+          needPayload: [] as Array<string>,
+          failed: [] as Array<string>,
+        };
         const touched = new Set<SyncItemProvider>();
         for (const entry of entries.toSorted(bySyncItemRank)) {
           const provider = providerFor(entry.id);
@@ -248,7 +256,8 @@ const make = Effect.gen(function* () {
           }
           const document = yield* state.read;
           const local = document.items?.[entry.id];
-          const order = local === undefined ? "before" : compareVersions(local.version, entry.version);
+          const order =
+            local === undefined ? "before" : compareVersions(local.version, entry.version);
           if (order === "equal" || order === "after") continue;
           const remoteDeleted = entry.deleted;
           const sameContent =
@@ -374,7 +383,9 @@ const make = Effect.gen(function* () {
           if (provider.afterApply) yield* provider.afterApply;
         }
         const hashHere =
-          deleted === null ? ((yield* localHash(provider, id)) ?? meta.contentHash) : meta.contentHash;
+          deleted === null
+            ? ((yield* localHash(provider, id)) ?? meta.contentHash)
+            : meta.contentHash;
         const { conflict: _resolved, ...rest } = meta;
         yield* setMeta(id, {
           ...rest,
