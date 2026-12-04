@@ -619,6 +619,10 @@
       "types": "./src/mcpApp.ts",
       "import": "./src/mcpApp.ts"
     },
+    "./skillsSyncVersions": {
+      "types": "./src/skillsSyncVersions.ts",
+      "import": "./src/skillsSyncVersions.ts"
+    },
     "./atomicWrite": {
       "types": "./src/atomicWrite.ts",
       "import": "./src/atomicWrite.ts"

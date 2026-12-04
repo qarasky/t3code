@@ -7,6 +7,7 @@ import {
   AuthSettingsWriteScope,
   EnvironmentAuthorizationError,
 } from "./auth.ts";
+import { McpServerConfig } from "./agentTools.ts";
 import { ProviderInstanceId } from "./providerInstance.ts";
 
 export const SkillName = Schema.String.check(
@@ -213,6 +214,118 @@ export class SkillsOperationError extends Schema.TaggedError<SkillsOperationErro
   }
 }
 
+// Stage 2+: sync between machines (version vectors, tombstones, conflicts).
+
+export const SyncVersion = Schema.Record(Schema.String, Schema.Number);
+export type SyncVersion = typeof SyncVersion.Type;
+
+export const SyncManifestEntry = Schema.Struct({
+  /** `skill:<name>`, `mcp:<name>`, `plugin:<agent>:<plugin>@<marketplace>` or `secret:<name>`. */
+  id: Schema.String,
+  version: SyncVersion,
+  contentHash: Schema.String,
+  deleted: Schema.Boolean,
+});
+export type SyncManifestEntry = typeof SyncManifestEntry.Type;
+
+export const SYNC_PROTOCOL_VERSION = 1;
+export const SyncManifest = Schema.Struct({
+  protocol: Schema.Number,
+  environmentId: Schema.String,
+  entries: Schema.Array(SyncManifestEntry),
+});
+export type SyncManifest = typeof SyncManifest.Type;
+
+export const SyncSkillPayload = Schema.Struct({
+  kind: Schema.Literal("skill"),
+  files: Schema.Array(Schema.Struct({ path: Schema.String, contentBase64: Schema.String })),
+  agents: SkillAgentsTarget,
+  machines: SyncMachinesTarget,
+});
+export const SyncMcpPayload = Schema.Struct({
+  kind: Schema.Literal("mcp"),
+  /** The server as settings.json holds it: sensitive values redacted. */
+  config: McpServerConfig,
+});
+export const PluginAgentKind = Schema.Literals(["claude", "codex"]);
+export type PluginAgentKind = typeof PluginAgentKind.Type;
+export const SyncPluginPayload = Schema.Struct({
+  kind: Schema.Literal("plugin"),
+  agent: PluginAgentKind,
+  plugin: Schema.String,
+  marketplace: Schema.String,
+  /** What `<agent> plugin marketplace add` takes: a GitHub repo, URL or path. */
+  marketplaceSource: Schema.String,
+  enabled: Schema.Boolean,
+  /** Link the plugin's skills into the other agents' folders. */
+  exposeSkills: Schema.Boolean,
+});
+export type SyncPluginPayload = typeof SyncPluginPayload.Type;
+export const SyncSecretPayload = Schema.Struct({
+  kind: Schema.Literal("secret"),
+  value: Schema.String,
+});
+export const SyncPayload = Schema.Union([
+  SyncSkillPayload,
+  SyncMcpPayload,
+  SyncPluginPayload,
+  SyncSecretPayload,
+]);
+export type SyncPayload = typeof SyncPayload.Type;
+
+export const SyncApplyEntry = Schema.Struct({
+  ...SyncManifestEntry.fields,
+  payload: Schema.optionalKey(SyncPayload),
+});
+export type SyncApplyEntry = typeof SyncApplyEntry.Type;
+
+export const SyncApplyResult = Schema.Struct({
+  applied: Schema.Array(Schema.String),
+  conflicts: Schema.Array(Schema.String),
+  /** Entries the receiver needs a payload for; send them again with one. */
+  needPayload: Schema.Array(Schema.String),
+  failed: Schema.Array(Schema.String),
+});
+export type SyncApplyResult = typeof SyncApplyResult.Type;
+
+export const SyncFetchInput = Schema.Struct({ ids: Schema.Array(Schema.String) });
+export const SyncFetchResult = Schema.Struct({
+  entries: Schema.Array(SyncApplyEntry),
+});
+export const SyncApplyInput = Schema.Struct({
+  fromEnvironmentId: Schema.String,
+  entries: Schema.Array(SyncApplyEntry),
+});
+
+export const SyncConflict = Schema.Struct({
+  id: Schema.String,
+  fromEnvironmentId: Schema.String,
+  localDeleted: Schema.Boolean,
+  remoteDeleted: Schema.Boolean,
+  at: Schema.String,
+});
+export type SyncConflict = typeof SyncConflict.Type;
+
+export const SyncPeerStatus = Schema.Struct({
+  environmentId: Schema.String,
+  label: Schema.String,
+  lastSyncAt: Schema.NullOr(Schema.String),
+  lastError: Schema.NullOr(Schema.String),
+});
+export type SyncPeerStatus = typeof SyncPeerStatus.Type;
+
+export const SyncStatusResult = Schema.Struct({
+  environmentId: Schema.String,
+  peers: Schema.Array(SyncPeerStatus),
+  conflicts: Schema.Array(SyncConflict),
+});
+export type SyncStatusResult = typeof SyncStatusResult.Type;
+
+export const SyncResolveConflictInput = Schema.Struct({
+  id: Schema.String,
+  keep: Schema.Literals(["local", "remote"]),
+});
+
 export const SKILLS_WS_METHODS = {
   skillsList: "skills.list",
   skillsRead: "skills.read",
@@ -228,6 +341,12 @@ export const SKILLS_WS_METHODS = {
   skillsAddZip: "skills.addZip",
   skillsAddGithub: "skills.addGithub",
   skillsReconcile: "skills.reconcile",
+  skillsSyncManifest: "skills.syncManifest",
+  skillsSyncFetch: "skills.syncFetch",
+  skillsSyncApply: "skills.syncApply",
+  skillsSyncStatus: "skills.syncStatus",
+  skillsSyncNow: "skills.syncNow",
+  skillsSyncResolveConflict: "skills.syncResolveConflict",
 } as const;
 
 const skillsError = Schema.Union([SkillsOperationError, EnvironmentAuthorizationError]);
@@ -256,6 +375,17 @@ export const SKILLS_RPCS = [
   skillsRpc(SKILLS_WS_METHODS.skillsAddZip, SkillsAddZipInput, ManagedSkillView),
   skillsRpc(SKILLS_WS_METHODS.skillsAddGithub, SkillsAddGithubInput, ManagedSkillView),
   skillsRpc(SKILLS_WS_METHODS.skillsReconcile, SkillsEmptyInput, SkillsReconcileResult),
+  // The client channel (courier) never carries secrets: these omit `secret:` entries.
+  skillsRpc(SKILLS_WS_METHODS.skillsSyncManifest, SkillsEmptyInput, SyncManifest),
+  skillsRpc(SKILLS_WS_METHODS.skillsSyncFetch, SyncFetchInput, SyncFetchResult),
+  skillsRpc(SKILLS_WS_METHODS.skillsSyncApply, SyncApplyInput, SyncApplyResult),
+  skillsRpc(SKILLS_WS_METHODS.skillsSyncStatus, SkillsEmptyInput, SyncStatusResult),
+  skillsRpc(SKILLS_WS_METHODS.skillsSyncNow, SkillsEmptyInput, SyncStatusResult),
+  skillsRpc(
+    SKILLS_WS_METHODS.skillsSyncResolveConflict,
+    SyncResolveConflictInput,
+    SyncStatusResult,
+  ),
 ] as const;
 
 export const SKILLS_WRITE_SCOPES = {
@@ -270,12 +400,19 @@ export const SKILLS_WRITE_SCOPES = {
   [SKILLS_WS_METHODS.skillsAddZip]: AuthSettingsWriteScope,
   [SKILLS_WS_METHODS.skillsAddGithub]: AuthSettingsWriteScope,
   [SKILLS_WS_METHODS.skillsReconcile]: AuthSettingsWriteScope,
+  // Reading content to carry it elsewhere, and writing it here, both need Settings write.
+  [SKILLS_WS_METHODS.skillsSyncManifest]: AuthSettingsWriteScope,
+  [SKILLS_WS_METHODS.skillsSyncFetch]: AuthSettingsWriteScope,
+  [SKILLS_WS_METHODS.skillsSyncApply]: AuthSettingsWriteScope,
+  [SKILLS_WS_METHODS.skillsSyncNow]: AuthSettingsWriteScope,
+  [SKILLS_WS_METHODS.skillsSyncResolveConflict]: AuthSettingsWriteScope,
 } as const;
 
 export const SKILLS_READ_SCOPES = {
   [SKILLS_WS_METHODS.skillsList]: AuthOrchestrationReadScope,
   [SKILLS_WS_METHODS.skillsRead]: AuthOrchestrationReadScope,
   [SKILLS_WS_METHODS.skillsImportScan]: AuthOrchestrationReadScope,
+  [SKILLS_WS_METHODS.skillsSyncStatus]: AuthOrchestrationReadScope,
 } as const;
 
 export type SkillsWsMethod = (typeof SKILLS_WS_METHODS)[keyof typeof SKILLS_WS_METHODS];
