@@ -3,6 +3,7 @@ import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 
+import * as McpImport from "./McpImport.ts";
 import * as SkillsManager from "./SkillsManager.ts";
 import * as SkillsSyncPeers from "./SkillsSyncPeers.ts";
 import * as SyncEngine from "./SyncEngine.ts";
@@ -15,6 +16,7 @@ const makeHandlers = (
   manager: SkillsManager.SkillsManager["Service"],
   engine: SyncEngine.SyncEngine["Service"],
   peers: SkillsSyncPeers.SkillsSyncPeers["Service"],
+  mcpImport: McpImport.McpImport["Service"],
 ) => {
   const op = SkillsManager.toOperationError;
   return {
@@ -66,6 +68,15 @@ const makeHandlers = (
         Effect.andThen(peers.status),
         Effect.mapError(op("syncResolveConflict")),
       ),
+    [SKILLS_WS_METHODS.skillsMcpImportScan]: (_input: {}) =>
+      mcpImport.scan.pipe(
+        Effect.map((candidates) => ({ candidates })),
+        Effect.mapError(op("mcpImportScan")),
+      ),
+    [SKILLS_WS_METHODS.skillsMcpImportApply]: (input: {
+      readonly ids: ReadonlyArray<string>;
+      readonly removeFromSource: boolean;
+    }) => mcpImport.apply(input).pipe(Effect.mapError(op("mcpImportApply"))),
   };
 };
 
@@ -80,6 +91,7 @@ export const layer = Layer.effect(
     const manager = yield* SkillsManager.SkillsManager;
     const engine = yield* SyncEngine.SyncEngine;
     const peers = yield* SkillsSyncPeers.SkillsSyncPeers;
-    return SkillsRpcHandlers.of({ handlers: makeHandlers(manager, engine, peers) });
+    const mcpImport = yield* McpImport.McpImport;
+    return SkillsRpcHandlers.of({ handlers: makeHandlers(manager, engine, peers, mcpImport) });
   }),
 );

@@ -56,6 +56,14 @@ export function entriesToPull(
   });
 }
 
+const ITEM_RANK: Record<string, number> = { skill: 0, mcp: 1, plugin: 2, secret: 3 };
+
+/** Servers before their secrets, so a secret finds the variable it belongs to. */
+export function bySyncItemRank<A extends { readonly id: string }>(left: A, right: A): number {
+  const rank = (id: string) => ITEM_RANK[id.slice(0, id.indexOf(":"))] ?? 9;
+  return rank(left.id) - rank(right.id);
+}
+
 /** One side of a sync round: this machine's engine, a peer over HTTP, or a client's connection. */
 export interface SyncEndpoint<E> {
   readonly manifest: Effect.Effect<SyncManifest, E>;
@@ -153,14 +161,18 @@ export const syncRound = Effect.fn("skillsSync.round")(function* <E1, E2>(
     remote,
     theirs.environmentId,
     local,
-    entriesToPull(before.entries, theirs.entries).map((entry) => entry.id),
+    entriesToPull(before.entries, theirs.entries)
+      .toSorted(bySyncItemRank)
+      .map((entry) => entry.id),
   );
   const mine = yield* local.manifest;
   const push = yield* transfer(
     local,
     mine.environmentId,
     remote,
-    entriesToPull(theirs.entries, mine.entries).map((entry) => entry.id),
+    entriesToPull(theirs.entries, mine.entries)
+      .toSorted(bySyncItemRank)
+      .map((entry) => entry.id),
   );
   const result: SyncRoundResult = {
     pulled: pull.applied,

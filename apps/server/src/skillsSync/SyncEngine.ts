@@ -25,6 +25,7 @@ import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as SkillsState from "./SkillsState.ts";
 import {
   bumpVersion,
+  bySyncItemRank,
   compareVersions,
   mergeVersions,
 } from "@t3tools/shared/skillsSyncVersions";
@@ -234,7 +235,7 @@ const make = Effect.gen(function* () {
         yield* refreshUnlocked;
         const result = { applied: [] as Array<string>, conflicts: [] as Array<string>, needPayload: [] as Array<string>, failed: [] as Array<string> };
         const touched = new Set<SyncItemProvider>();
-        for (const entry of entries) {
+        for (const entry of entries.toSorted(bySyncItemRank)) {
           const provider = providerFor(entry.id);
           if (provider === undefined || (provider.secret && !options.secrets)) {
             result.failed.push(entry.id);
