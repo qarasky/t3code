@@ -530,7 +530,10 @@ function SkillImportDialog({
                       </span>
                       <span className="text-xs text-muted-foreground">
                         {candidate.sources
-                          .map((source) => `${source.agent}${source.external ? " (link)" : ""}`)
+                          .map(
+                            (source) =>
+                              `${source.agent === "shared" ? "~/.agents" : AGENT_LABELS[source.agent]}${source.external ? " (symlink)" : ""}`,
+                          )
                           .join(", ")}
                       </span>
                     </span>
