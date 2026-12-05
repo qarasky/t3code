@@ -7,8 +7,10 @@ import {
   type SkillImportCandidate,
   type SkillName,
 } from "@t3tools/contracts";
+import { useAtomValue } from "@effect/atom-react";
+import { useLocation, useNavigate } from "@tanstack/react-router";
 import { PlusIcon, RefreshCwIcon, Trash2Icon, UploadIcon } from "lucide-react";
-import { useRef, useState } from "react";
+import { createContext, use, useRef, useState } from "react";
 import { T, useGT, Var } from "gt-react";
 
 import { useEnvironments, type EnvironmentPresentation } from "../../../state/environments";
@@ -51,9 +53,25 @@ import {
 
 type Tab = "skills" | "plugins" | "sync";
 
+const SECTION_BY_TAB: Readonly<Record<Tab, string>> = {
+  skills: "managed-skills",
+  plugins: "agent-plugins",
+  sync: "skills-sync",
+};
+const TAB_BY_SECTION: Readonly<Record<string, Tab>> = {
+  "managed-skills": "skills",
+  "agent-plugins": "plugins",
+  "skills-sync": "sync",
+};
+
 export function SkillsPluginsSettingsPanel() {
   const { environment } = useSettingsScope();
-  const [tab, setTab] = useState<Tab>("skills");
+  const navigate = useNavigate();
+  // The tab lives in the hash, so settings search and the command palette land on the right one.
+  const hash = useLocation({ select: (location) => location.hash });
+  const tab = TAB_BY_SECTION[hash] ?? "skills";
+  const setTab = (next: Tab) =>
+    void navigate({ to: "/settings/skills", hash: SECTION_BY_TAB[next], replace: true });
   const gt = useGT();
   const connected = environment?.connection.phase === "connected";
   const tabs: ReadonlyArray<{ readonly id: Tab; readonly label: string }> = [
@@ -81,14 +99,44 @@ export function SkillsPluginsSettingsPanel() {
         <p className="px-4 py-3 text-sm text-muted-foreground">
           <T>Connect an environment to manage its skills and plugins.</T>
         </p>
-      ) : tab === "skills" ? (
-        <SkillsTab key={environment.environmentId} environment={environment} />
-      ) : tab === "plugins" ? (
-        <PluginsTab key={environment.environmentId} environment={environment} />
       ) : (
-        <SyncTab key={environment.environmentId} environment={environment} />
+        <EnvironmentTab key={environment.environmentId} environment={environment} tab={tab} />
       )}
     </SettingsPageContainer>
+  );
+}
+
+/** Base UI switches are spans, which a disabled fieldset does not reach. */
+const CanEditContext = createContext(true);
+
+function EnvironmentTab({
+  environment,
+  tab,
+}: {
+  readonly environment: EnvironmentPresentation;
+  readonly tab: Tab;
+}) {
+  // Every write here needs the same scope; the server still checks each call.
+  const canEdit = useAtomValue(skillsEnvironment.save.permissionAtom(environment.environmentId));
+  return (
+    <>
+      {canEdit ? null : (
+        <p className="px-4 py-3 text-sm text-muted-foreground">
+          <T>This connection can view skills and plugins but not change them.</T>
+        </p>
+      )}
+      <CanEditContext value={canEdit}>
+        <fieldset disabled={!canEdit} className="contents">
+          {tab === "skills" ? (
+            <SkillsTab environment={environment} />
+          ) : tab === "plugins" ? (
+            <PluginsTab environment={environment} />
+          ) : (
+            <SyncTab environment={environment} />
+          )}
+        </fieldset>
+      </CanEditContext>
+    </>
   );
 }
 
@@ -283,6 +331,7 @@ function SkillRow({
   readonly onRelease: () => void;
 }) {
   const gt = useGT();
+  const canEdit = use(CanEditContext);
   const on = enabledAgents(skill.agents);
   return (
     <SettingsRow
@@ -306,6 +355,7 @@ function SkillRow({
                 <Switch
                   size="sm"
                   checked={on.has(agent)}
+                  disabled={!canEdit}
                   onCheckedChange={(checked) => onToggleAgent(agent, checked)}
                   aria-label={gt`Link into ${{ agent: AGENT_LABELS[agent] }}`}
                 />
@@ -556,6 +606,7 @@ function PluginsTab({ environment }: { readonly environment: EnvironmentPresenta
   const remove = useAtomCommand(skillsEnvironment.pluginsRemove);
   const setEnabled = useAtomCommand(skillsEnvironment.pluginsSetEnabled);
   const setExpose = useAtomCommand(skillsEnvironment.pluginsSetExposeSkills);
+  const canEdit = use(CanEditContext);
   const [agent, setAgent] = useState<"claude" | "codex">("claude");
   const [pluginKey, setPluginKey] = useState("");
   const [source, setSource] = useState("");
@@ -645,6 +696,7 @@ function PluginsTab({ environment }: { readonly environment: EnvironmentPresenta
                   <Switch
                     size="sm"
                     checked={item.exposeSkills}
+                    disabled={!canEdit}
                     onCheckedChange={(exposeSkills) =>
                       void setExpose({ environmentId, input: { id: item.id, exposeSkills } })
                     }
@@ -660,6 +712,7 @@ function PluginsTab({ environment }: { readonly environment: EnvironmentPresenta
               <span className="flex items-center gap-1.5">
                 <Switch
                   checked={item.enabled}
+                  disabled={!canEdit}
                   onCheckedChange={(enabled) =>
                     void setEnabled({ environmentId, input: { id: item.id, enabled } })
                   }

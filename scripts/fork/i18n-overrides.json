@@ -144,6 +144,10 @@
       [
         "\"Connect an environment to manage its skills and plugins.\"",
         "Подключите окружение, чтобы управлять его скиллами и плагинами."
+      ],
+      [
+        "\"This connection can view skills and plugins but not change them.\"",
+        "Это подключение может только смотреть скиллы и плагины, но не менять их."
       ]
     ]
   }

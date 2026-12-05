@@ -23,6 +23,9 @@ import { McpSignIn } from "../mcpApps/McpSignIn.ts";
 import { TaskFolders } from "../workspace/TaskFolders.ts";
 import { WorkspaceFolders } from "../workspace/WorkspaceFolders.ts";
 import * as McpHttpServer from "../mcp/McpHttpServer.ts";
+import { PluginManager } from "../skillsSync/PluginManager.ts"; // fork: skills-sync
+import { SkillsManager } from "../skillsSync/SkillsManager.ts"; // fork: skills-sync
+import { SkillsSyncPeers } from "../skillsSync/SkillsSyncPeers.ts"; // fork: skills-sync
 import * as McpInvocationContext from "../mcp/McpInvocationContext.ts";
 import { PreviewAutomationBroker } from "../mcp/PreviewAutomationBroker.ts";
 import {
@@ -114,6 +117,10 @@ const toolHandlerServices = Layer.mergeAll(
   Layer.mock(ThreadManagementService)({}),
   Layer.mock(ThreadSearch)({}),
   Layer.mock(VcsStatusBroadcaster)({}),
+  // fork: skills-sync
+  Layer.mock(SkillsManager)({}),
+  Layer.mock(PluginManager)({ providers: [] }),
+  Layer.mock(SkillsSyncPeers)({}),
 ).pipe(Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)));
 
 const utf8Bytes = (text: string) => Buffer.byteLength(text, "utf8");

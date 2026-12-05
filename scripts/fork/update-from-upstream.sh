@@ -35,10 +35,21 @@ else
 fi
 
 # Generated files: take upstream's, they are rebuilt below.
+BUDGET=apps/server/src/provider/agentContextBudget.json
 for file in $(git diff --name-only --diff-filter=U); do
   case "$file" in
     apps/*/src/i18n/translations/*.json | apps/web/src/routeTree.gen.ts)
       git checkout --theirs -- "$file" && git add -- "$file" ;;
+    "$BUDGET")
+      # Upstream's numbers plus what the fork's MCP tools add on top of them.
+      node -e '
+        const [base, ours, theirs] = process.argv.slice(1).map((text) => JSON.parse(text));
+        const merged = Object.fromEntries(
+          Object.entries(theirs).map(([key, value]) => [key, value + (ours[key] ?? 0) - (base[key] ?? 0)]),
+        );
+        process.stdout.write(`${JSON.stringify(merged, null, 2)}\n`);
+      ' "$(git show ":1:$file")" "$(git show ":2:$file")" "$(git show ":3:$file")" > "$file.merged"
+      mv "$file.merged" "$file" && git add -- "$file" ;;
   esac
 done
 
