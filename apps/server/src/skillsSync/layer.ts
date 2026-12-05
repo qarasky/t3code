@@ -3,7 +3,6 @@ import * as Layer from "effect/Layer";
 
 import * as ProcessRunner from "../processRunner.ts";
 import * as AgentSkillTargets from "./AgentSkillTargets.ts";
-import * as McpImport from "./McpImport.ts";
 import { makeMcpSyncProviders } from "./McpSyncProviders.ts";
 import * as PluginManager from "./PluginManager.ts";
 import * as SkillsRpc from "./rpcHandlers.ts";
@@ -35,7 +34,6 @@ export const layer = Layer.mergeAll(SkillsRpc.layer, SkillsSyncPeers.layerLoop).
   Layer.provideMerge(providersLayer),
   Layer.provideMerge(PluginManager.layer),
   Layer.provideMerge(SkillsManager.layer),
-  Layer.provideMerge(McpImport.layer),
   Layer.provideMerge(SkillImport.layer),
   Layer.provideMerge(SkillSources.layer),
   Layer.provideMerge(SkillFanout.layer),

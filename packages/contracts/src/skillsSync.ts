@@ -327,43 +327,6 @@ export const SyncResolveConflictInput = Schema.Struct({
   keep: Schema.Literals(["local", "remote"]),
 });
 
-// Stage 3: MCP servers from the agents' own configs into T3's settings.
-
-export const McpImportAgent = Schema.Literals(["claude", "codex", "opencode", "antigravity"]);
-export type McpImportAgent = typeof McpImportAgent.Type;
-
-export const McpImportCandidate = Schema.Struct({
-  /** `<agent>:<name as written there>`. */
-  id: Schema.String,
-  agent: McpImportAgent,
-  sourcePath: Schema.String,
-  sourceName: Schema.String,
-  /** The name it gets in T3 (lowercase, `[a-z][a-z0-9_-]*`). */
-  name: Schema.String,
-  /** Sensitive values blank, like settings show them. */
-  config: Schema.NullOr(McpServerConfig),
-  /** `same`: T3 has it already, importing only removes it from the agent. */
-  existing: Schema.Literals(["none", "same", "different"]),
-  problem: Schema.NullOr(Schema.String),
-});
-export type McpImportCandidate = typeof McpImportCandidate.Type;
-
-export const McpImportScanResult = Schema.Struct({
-  candidates: Schema.Array(McpImportCandidate),
-});
-export const McpImportApplyInput = Schema.Struct({
-  ids: Schema.Array(Schema.String),
-  /** Remove imported servers from the agent's config (after a backup next to it). */
-  removeFromSource: Schema.Boolean,
-});
-export const McpImportResult = Schema.Struct({
-  imported: Schema.Array(Schema.String),
-  removed: Schema.Array(Schema.String),
-  backups: Schema.Array(Schema.String),
-  failed: Schema.Array(Schema.Struct({ id: Schema.String, reason: Schema.String })),
-});
-export type McpImportResult = typeof McpImportResult.Type;
-
 // Stage 4: Claude Code and Codex plugins, installed through their own CLIs.
 
 export const ManagedPluginView = Schema.Struct({
@@ -424,8 +387,6 @@ export const SKILLS_WS_METHODS = {
   skillsSyncStatus: "skills.syncStatus",
   skillsSyncNow: "skills.syncNow",
   skillsSyncResolveConflict: "skills.syncResolveConflict",
-  skillsMcpImportScan: "skills.mcpImportScan",
-  skillsMcpImportApply: "skills.mcpImportApply",
   skillsPluginsList: "skills.pluginsList",
   skillsPluginsInstall: "skills.pluginsInstall",
   skillsPluginsRemove: "skills.pluginsRemove",
@@ -470,8 +431,6 @@ export const SKILLS_RPCS = [
     SyncResolveConflictInput,
     SyncStatusResult,
   ),
-  skillsRpc(SKILLS_WS_METHODS.skillsMcpImportScan, SkillsEmptyInput, McpImportScanResult),
-  skillsRpc(SKILLS_WS_METHODS.skillsMcpImportApply, McpImportApplyInput, McpImportResult),
   skillsRpc(SKILLS_WS_METHODS.skillsPluginsList, SkillsEmptyInput, PluginsListResult),
   skillsRpc(SKILLS_WS_METHODS.skillsPluginsInstall, PluginsInstallInput, PluginsListResult),
   skillsRpc(SKILLS_WS_METHODS.skillsPluginsRemove, PluginsIdInput, PluginsListResult),
@@ -502,8 +461,6 @@ export const SKILLS_WRITE_SCOPES = {
   [SKILLS_WS_METHODS.skillsSyncNow]: AuthSettingsWriteScope,
   [SKILLS_WS_METHODS.skillsSyncResolveConflict]: AuthSettingsWriteScope,
   // Agent configs hold keys; reading them is a Settings matter.
-  [SKILLS_WS_METHODS.skillsMcpImportScan]: AuthSettingsWriteScope,
-  [SKILLS_WS_METHODS.skillsMcpImportApply]: AuthSettingsWriteScope,
   [SKILLS_WS_METHODS.skillsPluginsInstall]: AuthSettingsWriteScope,
   [SKILLS_WS_METHODS.skillsPluginsRemove]: AuthSettingsWriteScope,
   [SKILLS_WS_METHODS.skillsPluginsSetEnabled]: AuthSettingsWriteScope,

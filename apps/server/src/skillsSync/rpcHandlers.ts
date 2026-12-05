@@ -3,7 +3,6 @@ import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 
-import * as McpImport from "./McpImport.ts";
 import * as PluginManager from "./PluginManager.ts";
 import * as SkillsManager from "./SkillsManager.ts";
 import * as SkillsSyncPeers from "./SkillsSyncPeers.ts";
@@ -17,7 +16,6 @@ const makeHandlers = (
   manager: SkillsManager.SkillsManager["Service"],
   engine: SyncEngine.SyncEngine["Service"],
   peers: SkillsSyncPeers.SkillsSyncPeers["Service"],
-  mcpImport: McpImport.McpImport["Service"],
   plugins: PluginManager.PluginManager["Service"],
 ) => {
   const op = SkillsManager.toOperationError;
@@ -70,15 +68,6 @@ const makeHandlers = (
       engine
         .resolveConflict(input.id, input.keep)
         .pipe(Effect.andThen(peers.status), Effect.mapError(op("syncResolveConflict"))),
-    [SKILLS_WS_METHODS.skillsMcpImportScan]: (_input: {}) =>
-      mcpImport.scan.pipe(
-        Effect.map((candidates) => ({ candidates })),
-        Effect.mapError(op("mcpImportScan")),
-      ),
-    [SKILLS_WS_METHODS.skillsMcpImportApply]: (input: {
-      readonly ids: ReadonlyArray<string>;
-      readonly removeFromSource: boolean;
-    }) => mcpImport.apply(input).pipe(Effect.mapError(op("mcpImportApply"))),
     [SKILLS_WS_METHODS.skillsPluginsList]: (_input: {}) =>
       plugins.list.pipe(Effect.mapError(op("pluginsList"))),
     [SKILLS_WS_METHODS.skillsPluginsInstall]: (input: {
@@ -115,10 +104,9 @@ export const layer = Layer.effect(
     const manager = yield* SkillsManager.SkillsManager;
     const engine = yield* SyncEngine.SyncEngine;
     const peers = yield* SkillsSyncPeers.SkillsSyncPeers;
-    const mcpImport = yield* McpImport.McpImport;
     const plugins = yield* PluginManager.PluginManager;
     return SkillsRpcHandlers.of({
-      handlers: makeHandlers(manager, engine, peers, mcpImport, plugins),
+      handlers: makeHandlers(manager, engine, peers, plugins),
     });
   }),
 );

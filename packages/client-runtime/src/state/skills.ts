@@ -74,11 +74,6 @@ export function createSkillsEnvironmentAtoms<R, E>(
     reconcile: refreshing("reconcile", SKILLS_WS_METHODS.skillsReconcile),
     syncNow: refreshing("sync-now", SKILLS_WS_METHODS.skillsSyncNow),
     resolveConflict: refreshing("resolve-conflict", SKILLS_WS_METHODS.skillsSyncResolveConflict),
-    mcpImportScan: createEnvironmentRpcCommand(runtime, {
-      label: "environment-data:skills:mcp-import-scan",
-      tag: SKILLS_WS_METHODS.skillsMcpImportScan,
-    }),
-    mcpImportApply: refreshing("mcp-import-apply", SKILLS_WS_METHODS.skillsMcpImportApply),
     pluginsInstall: refreshing("plugins-install", SKILLS_WS_METHODS.skillsPluginsInstall),
     pluginsRemove: refreshing("plugins-remove", SKILLS_WS_METHODS.skillsPluginsRemove),
     pluginsSetEnabled: refreshing("plugins-set-enabled", SKILLS_WS_METHODS.skillsPluginsSetEnabled),

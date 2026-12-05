@@ -1,0 +1,150 @@
+{
+  "apps/web": {
+    "ru": [
+      [
+        "\"skill import zip github claude codex opencode antigravity link agents\"",
+        "skill import zip github claude codex opencode antigravity link agents скилл скиллы импорт агенты ссылка"
+      ],
+      ["\"Plugins\"", "Плагины"],
+      [
+        "\"plugin marketplace install claude codex enable disable\"",
+        "plugin marketplace install claude codex enable disable плагин маркетплейс установить включить выключить"
+      ],
+      ["\"Sync between machines\"", "Синхронизация между машинами"],
+      [
+        "\"sync machines environments linked conflicts courier\"",
+        "sync machines environments linked conflicts courier синхронизация машины окружения конфликты"
+      ],
+      ["\"Sync\"", "Синхронизация"],
+      ["[\"Added \",[\"name\"]]", ["Добавлен ", ["name"]]],
+      ["\"Re-link skills\"", "Пересоздать ссылки"],
+      ["\"GitHub URL of a skill\"", "Ссылка на скилл на GitHub"],
+      ["\"No skills in T3 yet.\"", "В T3 пока нет скиллов."],
+      [
+        "\"Import the skills your agents already have, or add one. T3 keeps one copy and links it into every agent.\"",
+        "Импортируйте скиллы, которые уже есть у агентов, или добавьте новый. T3 хранит одну копию и подключает её ссылкой в каждого агента."
+      ],
+      ["\"Recently deleted\"", "Недавно удалённые"],
+      [
+        "[\"Deleted \",[\"at\"],\"; kept for 30 days.\"]",
+        ["Удалён ", ["at"], "; хранится 30 дней."]
+      ],
+      ["[\"Link into \",[\"agent\"]]", ["Подключить в ", ["agent"]]],
+      [
+        "\"Give the skill back to the agents as plain folders and stop managing it\"",
+        "Вернуть скилл агентам обычными папками и перестать им управлять"
+      ],
+      ["\"Delete\"", "Удалить"],
+      ["\"New skill\"", "Новый скилл"],
+      ["\"Skill file\"", "Файл скилла"],
+      ["[\"Imported \",[\"count\"],\" skills\"]", ["Импортировано скиллов: ", ["count"]]],
+      ["\"Plugin\"", "Плагин"],
+      [
+        "\"Marketplace source (owner/repo), if new\"",
+        "Источник маркетплейса (owner/repo), если новый"
+      ],
+      ["\"Marketplace source\"", "Источник маркетплейса"],
+      ["\"No plugins installed.\"", "Плагины не установлены."],
+      [
+        "\"Plugins installed here sync to your linked machines through their own CLIs.\"",
+        "Плагины, установленные здесь, синхронизируются на связанные машины через CLI самих агентов."
+      ],
+      ["[\"Uninstall \",[\"name\"]]", ["Удалить ", ["name"]]],
+      ["\"No linked machines.\"", "Нет связанных машин."],
+      [
+        "\"Link a machine in Environments to sync with it, or carry changes over below.\"",
+        "Свяжите машину в разделе «Окружения», чтобы синхронизироваться с ней, или перенесите изменения ниже."
+      ],
+      ["[\"Synced \",[\"at\"]]", ["Синхронизировано ", ["at"]]],
+      ["\"Not synced yet.\"", "Ещё не синхронизировано."],
+      [
+        "\"That machine runs a T3 Code without this sync.\"",
+        "На той машине T3 Code без этой синхронизации."
+      ],
+      ["[\"Last try failed: \",[\"error\"]]", ["Последняя попытка не удалась: ", ["error"]]],
+      ["\"Conflicts\"", "Конфликты"],
+      [
+        "[\"Changed here and on \",[\"from\"],\" at the same time.\"]",
+        ["Изменено одновременно здесь и на ", ["from"], "."]
+      ],
+      ["[\"Delete as on \",[\"from\"]]", ["Удалить, как на ", ["from"]]],
+      ["[\"Take \",[\"from\"],\"'s\"]", ["Взять с ", ["from"]]],
+      ["\"Carry over through this browser\"", "Перенос через этот браузер"],
+      [
+        "\"Connect another environment to carry changes over.\"",
+        "Подключите другое окружение, чтобы переносить изменения."
+      ],
+      [
+        "[[\"name\"],\" runs a T3 Code without this sync.\"]",
+        ["На ", ["name"], " T3 Code без этой синхронизации."]
+      ],
+      [
+        "[\"Took \",[\"pulled\"],\", sent \",[\"pushed\"]]",
+        ["Получено: ", ["pulled"], ", отправлено: ", ["pushed"]]
+      ],
+      ["\"Syncing…\"", "Синхронизация…"],
+      ["\"Sync with it\"", "Синхронизировать"],
+      ["\"Import from agents\"", "Импорт из агентов"],
+      ["\"Upload zip\"", "Загрузить zip"],
+      ["\"New skill\"", "Новый скилл"],
+      [
+        "\"Linking into agent folders is off on this server (a development server). Set T3CODE_SKILLS_FANOUT=1 to turn it on.\"",
+        "На этом сервере (сервер разработки) подключение в папки агентов выключено. Включите через T3CODE_SKILLS_FANOUT=1."
+      ],
+      ["\"Add from GitHub\"", "Добавить с GitHub"],
+      ["\"Restore\"", "Восстановить"],
+      ["\"synced\"", "синхронизирован"],
+      ["\"Release\"", "Отпустить"],
+      [
+        "\"SKILL.md, with the name in its frontmatter. Saving re-links it into every agent.\"",
+        "SKILL.md с именем во frontmatter. После сохранения скилл заново подключается во всех агентов."
+      ],
+      ["\"Import skills from agents\"", "Импорт скиллов из агентов"],
+      [
+        "\"Each skill moves into T3 and is linked back into every agent folder it came from. Duplicates are kept in T3's trash.\"",
+        "Каждый скилл переезжает в T3 и подключается ссылкой обратно во все папки агентов, откуда пришёл. Дубликаты остаются в корзине T3."
+      ],
+      ["\"Scanning agent folders…\"", "Просматриваю папки агентов…"],
+      ["\"No skills found in the agents' folders.\"", "В папках агентов скиллов не найдено."],
+      ["\"already in T3\"", "уже в T3"],
+      ["\"differs between agents\"", "отличается у агентов"],
+      [
+        "[\"Import \",{\"i\":1,\"v\":\"v\"}]",
+        [
+          "Импортировать ",
+          {
+            "i": 1,
+            "v": "v"
+          }
+        ]
+      ],
+      ["\"Install\"", "Установить"],
+      [
+        "[\"Share its \",{\"i\":1,\"v\":\"v\"},\" skills with Codex, OpenCode and Antigravity\"]",
+        [
+          "Отдать его скиллы (",
+          {
+            "i": 1,
+            "v": "v"
+          },
+          ") в Codex, OpenCode и Antigravity"
+        ]
+      ],
+      ["\"Sync now\"", "Синхронизировать сейчас"],
+      [
+        "\"Skills, MCP servers with their keys, and plugins sync on their own with the machines this one links to (Settings → Environments), after each change and every few minutes.\"",
+        "Скиллы, MCP-серверы с ключами и плагины сами синхронизируются с машинами, с которыми связана эта (Настройки → Окружения), после каждого изменения и раз в несколько минут."
+      ],
+      ["\"Keep this machine's\"", "Оставить как здесь"],
+      [
+        "\"For machines that are not linked to each other: this browser exchanges skills, MCP servers and plugins between them. MCP keys never pass through a browser.\"",
+        "Для машин, не связанных друг с другом: этот браузер переносит между ними скиллы, MCP-серверы и плагины. MCP-ключи через браузер никогда не идут."
+      ],
+      ["\"Skills & plugins\"", "Скиллы и плагины"],
+      [
+        "\"Connect an environment to manage its skills and plugins.\"",
+        "Подключите окружение, чтобы управлять его скиллами и плагинами."
+      ]
+    ]
+  }
+}

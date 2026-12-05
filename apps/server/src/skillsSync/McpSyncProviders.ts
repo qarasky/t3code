@@ -31,7 +31,7 @@ const blank = (variable: McpServerVariable): McpServerVariable =>
       };
 
 /** The server as it travels and is compared: no secret values, no local bookkeeping. */
-export function portableMcpConfig(config: McpServerConfig): McpServerConfig {
+function portableMcpConfig(config: McpServerConfig): McpServerConfig {
   const transport = config.transport;
   if (transport.type === "stdio") {
     return { enabled: config.enabled, transport: { ...transport, env: transport.env.map(blank) } };
@@ -92,7 +92,7 @@ function keepLocalSecrets(config: McpServerConfig): McpServerConfig {
   };
 }
 
-export function mcpItemHash(config: McpServerConfig): string {
+function mcpItemHash(config: McpServerConfig): string {
   return NodeCrypto.createHash("sha256")
     .update(encodeConfigJson(portableMcpConfig(config)))
     .digest("hex");
@@ -105,7 +105,7 @@ interface SecretSite {
   readonly value: string;
 }
 
-export function secretSites(server: string, config: McpServerConfig): ReadonlyArray<SecretSite> {
+function secretSites(server: string, config: McpServerConfig): ReadonlyArray<SecretSite> {
   const transport = config.transport;
   const sites: Array<SecretSite> = [];
   const add = (kind: VariableKind, variable: McpServerVariable) => {

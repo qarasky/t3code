@@ -6,9 +6,6 @@ import {
   bytesToBase64,
   defaultImportSelections,
   describeSyncItem,
-  draftFromMcpServer,
-  mcpNameProblem,
-  mcpServerFromDraft,
   peerHealth,
   toggleAgent,
 } from "./skillsTools.logic";
@@ -63,48 +60,6 @@ describe("skills & tools logic", () => {
       { name: name("b"), identical: true, alreadyManaged: true, sources: [] },
     ]);
     expect(selections).toEqual([{ name: "a", sourcePath: "/y/a", fixFrontmatterName: true }]);
-  });
-
-  it("keeps stored MCP secrets unless a new value is typed", () => {
-    const draft = draftFromMcpServer("plane", {
-      enabled: true,
-      transport: {
-        type: "stdio",
-        command: "uvx",
-        args: ["plane"],
-        env: [
-          { name: "KEY", value: "", sensitive: true, valueRedacted: true },
-          { name: "URL", value: "u", sensitive: false },
-        ],
-      },
-    });
-    expect(mcpServerFromDraft(draft, undefined).transport).toEqual({
-      type: "stdio",
-      command: "uvx",
-      args: ["plane"],
-      env: [
-        { name: "KEY", value: "", sensitive: true, valueRedacted: true },
-        { name: "URL", value: "u", sensitive: false },
-      ],
-    });
-    const typed = {
-      ...draft,
-      variables: draft.variables.map((variable) =>
-        variable.name === "KEY" ? { ...variable, value: "new" } : variable,
-      ),
-    };
-    const saved = mcpServerFromDraft(typed, undefined).transport;
-    expect(saved.type === "stdio" ? saved.env[0] : null).toEqual({
-      name: "KEY",
-      value: "new",
-      sensitive: true,
-    });
-  });
-
-  it("checks MCP names", () => {
-    expect(mcpNameProblem("Plane", [], null)).toBe("name");
-    expect(mcpNameProblem("plane", ["plane"], null)).toBe("exists");
-    expect(mcpNameProblem("plane", ["plane"], "plane")).toBeNull();
   });
 
   it("describes sync items and peers", () => {

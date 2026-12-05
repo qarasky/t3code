@@ -2,8 +2,6 @@
 import {
   SKILL_AGENT_KINDS,
   type ManagedSkillView,
-  type McpServerConfig,
-  type McpServerVariable,
   type SkillAgentKind,
   type SkillAgentsTarget,
   type SkillImportCandidate,
@@ -126,124 +124,6 @@ export function describeSyncItem(id: string): { readonly kind: string; readonly 
   }
   if (kind === "plugin") return { kind, name: rest.replace(/^(claude|codex):/, "$1 · ") };
   return { kind, name: rest };
-}
-
-// MCP server editor.
-
-export interface McpVariableDraft {
-  readonly name: string;
-  readonly value: string;
-  readonly sensitive: boolean;
-  /** A stored secret the client cannot see; an empty value keeps it. */
-  readonly stored: boolean;
-}
-
-export interface McpServerDraft {
-  readonly name: string;
-  readonly enabled: boolean;
-  readonly type: "stdio" | "http";
-  readonly command: string;
-  readonly args: string;
-  readonly url: string;
-  readonly variables: ReadonlyArray<McpVariableDraft>;
-}
-
-const SENSITIVE_NAME = /key|token|secret|passw|auth|credential|cookie|session|private|bearer/i;
-
-export function looksSensitive(name: string): boolean {
-  return SENSITIVE_NAME.test(name);
-}
-
-export function emptyMcpDraft(): McpServerDraft {
-  return { name: "", enabled: true, type: "stdio", command: "", args: "", url: "", variables: [] };
-}
-
-export function draftFromMcpServer(name: string, config: McpServerConfig): McpServerDraft {
-  const toDraft = (variable: McpServerVariable): McpVariableDraft => ({
-    name: variable.name,
-    value: variable.value,
-    sensitive: variable.sensitive,
-    stored: variable.valueRedacted === true,
-  });
-  const transport = config.transport;
-  return transport.type === "stdio"
-    ? {
-        name,
-        enabled: config.enabled,
-        type: "stdio",
-        command: transport.command,
-        args: transport.args.join("\n"),
-        url: "",
-        variables: transport.env.map(toDraft),
-      }
-    : {
-        name,
-        enabled: config.enabled,
-        type: "http",
-        command: "",
-        args: "",
-        url: transport.url,
-        variables: transport.headers.map(toDraft),
-      };
-}
-
-export function mcpNameProblem(
-  name: string,
-  existing: ReadonlyArray<string>,
-  editing: string | null,
-) {
-  if (!/^[a-z][a-z0-9_-]*$/.test(name) || name.length > 48) return "name";
-  if (name !== editing && existing.includes(name)) return "exists";
-  return null;
-}
-
-/**
- * The config to save. A stored secret left empty is sent back redacted, which keeps it on
- * the server; a value typed in replaces it.
- */
-export function mcpServerFromDraft(
-  draft: McpServerDraft,
-  previous: McpServerConfig | undefined,
-): McpServerConfig {
-  const variables = draft.variables
-    .filter((variable) => variable.name.trim().length > 0)
-    .map((variable): McpServerVariable => {
-      const name = variable.name.trim();
-      if (variable.sensitive && variable.stored && variable.value.length === 0) {
-        return { name, value: "", sensitive: true, valueRedacted: true };
-      }
-      return { name, value: variable.value, sensitive: variable.sensitive };
-    });
-  if (draft.type === "stdio") {
-    return {
-      enabled: draft.enabled,
-      transport: {
-        type: "stdio",
-        command: draft.command.trim(),
-        args: draft.args
-          .split("\n")
-          .map((arg) => arg.trim())
-          .filter((arg) => arg.length > 0),
-        env: variables,
-      },
-    };
-  }
-  const oauth = previous?.transport.type === "http" ? previous.transport.oauth : undefined;
-  return {
-    enabled: draft.enabled,
-    transport: {
-      type: "http",
-      url: draft.url.trim(),
-      headers: variables,
-      ...(oauth === undefined ? {} : { oauth }),
-    },
-  };
-}
-
-export function mcpDraftComplete(draft: McpServerDraft): boolean {
-  return draft.type === "stdio"
-    ? draft.command.trim().length > 0
-    : /^https?:\/\/\S+$/.test(draft.url.trim());
 }
 
 /** A file's bytes as base64, in chunks so a large zip does not overflow the call stack. */
